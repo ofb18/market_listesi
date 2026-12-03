@@ -133,6 +133,7 @@
   #todo li.grp b { color: var(--text); font-weight: 600; }
   .hint { font-size: 12px; color: var(--muted); margin: -2px 4px 8px; }
   li { -webkit-touch-callout: none; }
+  #sheet { z-index: 20; } /* Ayarlar penceresinin de üstünde açılsın */
   .sheet .btn { text-align: left; }
   .sheet .btn.on { border-color: var(--green); color: var(--green); }
   .hidden { display: none !important; }
@@ -254,7 +255,12 @@
       </form>
       <div class="note">Eşin bu adresle (Google ya da e-posta) giriş yapınca listeyi görür.</div>
       <div id="inviteMsg" class="err"></div>
-      <button class="btn share" type="button" id="shareBtn">📩 Eşime haber ver</button>
+
+      <label>Paylaş</label>
+      <button class="btn share" type="button" id="shareBtn">📤 Uygulamayı paylaş</button>
+      <div class="note">WhatsApp, e-posta, SMS… Eşin linki açıp yükler, yukarıda eklediğin adresle giriş yapar.</div>
+      <button class="btn share" type="button" id="shareListBtn">🧾 Alınacakları paylaş</button>
+      <div class="note">Listeyi yazı olarak gönderir (uygulaması olmayan birine de gider).</div>
 
       <div id="listPick" class="hidden">
         <label for="listSelect">Hangi liste?</label>
@@ -898,15 +904,42 @@ $("inviteForm").addEventListener("submit", async (e) => {
     await fb.fs.updateDoc(fb.fs.doc(fb.db, "lists", listId), { members: fb.fs.arrayUnion(email) });
     $("inviteEmail").value = "";
     msg.className = "err ok";
-    msg.textContent = `${email} eklendi. Şimdi "Eşime haber ver" ile linki gönder.`;
+    msg.textContent = `${email} eklendi. Şimdi aşağıdan "Uygulamayı paylaş" ile linki gönder.`;
   } catch (err) { msg.textContent = "Eklenemedi: " + err.code; }
 });
 
-$("shareBtn").addEventListener("click", async () => {
-  const url = location.origin + location.pathname;
-  const text = "Market listemize seni ekledim 🛒 Linki aç, \"📲 Telefona yükle\"ye dokun, sonra eklediğim e-posta adresinle (Google ya da e-posta) giriş yap:";
-  if (navigator.share) { try { await navigator.share({ title: "Market Listesi", text, url }); } catch {} }
-  else { await navigator.clipboard.writeText(text + " " + url); alert("Mesaj kopyalandı, eşine gönder."); }
+// Telefonun paylaş menüsü (WhatsApp, e-posta, SMS…); yoksa (bilgisayar) seçenekleri biz gösteririz
+async function shareOut(title, text, url = "") {
+  const full = url ? `${text}\n${url}` : text;
+  if (navigator.share) {
+    try { await navigator.share(url ? { title, text, url } : { title, text }); } catch {}
+    return;
+  }
+  const enc = encodeURIComponent;
+  sheet("Paylaş", "", [
+    { label: "💬 WhatsApp", run: () => window.open("https://wa.me/?text=" + enc(full), "_blank", "noopener") },
+    { label: "✉️ E-posta", run: () => { location.href = `mailto:?subject=${enc(title)}&body=${enc(full)}`; } },
+    { label: "📋 Kopyala", run: async () => { await navigator.clipboard.writeText(full); alert("Kopyalandı."); } },
+  ]);
+}
+
+$("shareBtn").addEventListener("click", () => {
+  shareOut("Market Listesi",
+    "Market listemize seni ekledim 🛒 Linki aç, \"📲 Telefona yükle\"ye dokun, sonra eklediğim e-posta adresinle (Google ya da e-posta) giriş yap:",
+    location.origin + location.pathname);
+});
+
+// Alınacaklar yazı olarak: marketlere göre gruplu
+$("shareListBtn").addEventListener("click", () => {
+  const todo = items.filter((i) => !i.done).sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
+  if (!todo.length) { alert("Listede alınacak bir şey yok."); return; }
+  const line = (i) => `• ${i.name}${i.qty ? " – " + qtyText(i.qty) : ""}`;
+  const parts = [];
+  for (const g of [...markets, { id: "", name: markets.length ? "Diğer" : "" }]) {
+    const list = todo.filter((i) => marketOf(i) === g.id);
+    if (list.length) parts.push((g.name ? `*${g.name}*\n` : "") + list.map(line).join("\n"));
+  }
+  shareOut("Alınacaklar", "🛒 Alınacaklar\n\n" + parts.join("\n\n"));
 });
 
 async function logout() {

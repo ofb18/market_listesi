@@ -1,5 +1,5 @@
 // Uygulama dosyalarını önbelleğe alır: internet yokken de açılır.
-const CACHE = "market-v6";
+const CACHE = "market-v7";
 const SHELL = ["./", "index.html", "ikonlar.js", "urunler.js", "manifest.json", "icon-192.png", "icon-512.png", "icon-180.png"];
 
 self.addEventListener("install", (e) => {
