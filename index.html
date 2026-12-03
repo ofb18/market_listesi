@@ -65,6 +65,14 @@
   .body { flex: 1; min-width: 0; }
   .name { font-size: 17px; word-wrap: break-word; }
   .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .meta span { white-space: nowrap; }
+  @media (max-width: 380px) {
+    li { gap: 8px; padding: 10px 10px; }
+    .ico { width: 32px; height: 32px; }
+    .name { font-size: 16px; }
+    .pill { padding: 3px 8px; font-size: 13px; }
+    .del { padding: 4px 2px; }
+  }
   li.done .name { text-decoration: line-through; color: var(--muted); }
   li.done { opacity: .7; }
   .del { background: transparent; color: var(--muted); font-size: 20px; padding: 4px 6px; }
@@ -262,17 +270,33 @@ function overlay(id) { for (const o of ["login", "verify", "setup"]) $(o).classL
 
 const ms = (t) => (t?.toMillis ? t.toMillis() : t || 0);
 
+// "Bugün 14:05", "Dün 09:12", "3 Ara 18:40", başka yıl: "3 Ara 2025"
+function when(t) {
+  const m = ms(t);
+  if (!m) return "az önce"; // sunucu saati henüz gelmedi
+  const d = new Date(m), now = new Date();
+  const saat = d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  const gun = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const fark = Math.round((gun(now) - gun(d)) / 864e5);
+  if (fark === 0) return `Bugün ${saat}`;
+  if (fark === 1) return `Dün ${saat}`;
+  const tarih = d.toLocaleDateString("tr-TR", { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
+  return d.getFullYear() !== now.getFullYear() ? tarih : `${tarih} ${saat}`;
+}
+
 function row(it) {
   const li = document.createElement("li");
   if (it.done) li.className = "done";
-  const who = it.done ? (it.doneBy ? `${it.doneBy} aldı` : "alındı") : (it.addedBy ? `${it.addedBy} ekledi` : "");
+  const who = it.done ? (it.doneBy ? `${it.doneBy} aldı` : "alındı") : (it.addedBy ? `${it.addedBy} ekledi` : "eklendi");
   li.innerHTML = `<div class="check">${it.done ? "✓" : ""}</div>
     <div class="ico" aria-hidden="true">${iconFor(it.name)}</div>
     <div class="body"><div class="name"></div><div class="meta"></div></div>
     <button class="pill" aria-label="Adedi değiştir"></button>
     <button class="del" aria-label="Sil">✕</button>`;
   li.querySelector(".name").textContent = it.name;
-  li.querySelector(".meta").textContent = who;
+  const meta = li.querySelector(".meta");
+  meta.append(Object.assign(document.createElement("span"), { textContent: who }), " · ",
+    Object.assign(document.createElement("span"), { textContent: when(it.done ? it.doneAt : it.createdAt) }));
   const pill = li.querySelector(".pill");
   if (it.qty) pill.textContent = qtyText(it.qty); else pill.remove();
   pill.addEventListener("click", () => {
