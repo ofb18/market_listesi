@@ -96,9 +96,6 @@
   #members li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   #members .del { font-size: 16px; }
   .note { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
-  .install { display: flex; gap: 6px; margin-bottom: 12px; }
-  .install #installBtn { flex: 1; background: var(--green); color: #fff; font-size: 16px; font-weight: 600; padding: 12px; }
-  .install .x { background: var(--card); color: var(--muted); border: 1px solid var(--line); padding: 0 14px; font-size: 16px; }
   .card .install-also { margin: 0 0 14px; }
   .steps { margin: 0 0 4px; padding-left: 22px; font-size: 15px; line-height: 1.5; list-style: decimal; }
   .steps li { display: list-item; background: none; border: 0; border-radius: 0; padding: 0; margin: 0 0 10px; user-select: text; }
@@ -116,11 +113,6 @@
     </div>
     <button class="ghost" id="settingsBtn" aria-label="Ayarlar">⚙️</button>
   </header>
-
-  <div id="installBar" class="install hidden">
-    <button type="button" id="installBtn">📲 Telefona yükle</button>
-    <button type="button" class="x" id="installClose" aria-label="Kapat">✕</button>
-  </div>
 
   <form class="add" id="addForm" autocomplete="off">
     <input id="itemInput" placeholder="Ne alınacak?" enterkeyhint="next" maxlength="80">
@@ -220,6 +212,7 @@
         <select id="listSelect"></select>
       </div>
 
+      <button class="btn install-btn hidden" type="button" id="installBtn">📲 Telefona yükle</button>
       <button class="btn plain" type="button" id="logoutBtn">Çıkış yap</button>
       <div class="links">
         <a class="textbtn" href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a>
@@ -795,8 +788,7 @@ async function startFirebase() {
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 let installEvent = null;
 function showInstall(show) {
-  const hiddenByUser = localStorage.getItem("installHidden");
-  $("installBar").classList.toggle("hidden", !show || !!hiddenByUser);
+  $("installBtn").classList.toggle("hidden", !show);
   $("installBtn2").classList.toggle("hidden", !show);
 }
 if (!standalone) showInstall(true); // kurulu değilse düğme görünsün (tarayıcı izin vermezse tarif gösterilir)
@@ -829,7 +821,6 @@ async function install() {
 }
 $("installBtn").addEventListener("click", install);
 $("installBtn2").addEventListener("click", install);
-$("installClose").addEventListener("click", () => { localStorage.setItem("installHidden", "1"); showInstall(true); });
 for (const id of ["installHelpClose", "installHelpOk"]) $(id).addEventListener("click", () => $("installHelp").classList.add("hidden"));
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
