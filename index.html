@@ -36,6 +36,10 @@
   input, select { font: inherit; font-size: 17px; padding: 13px 14px; border-radius: 12px;
     border: 1px solid var(--line); background: var(--card); color: var(--text); width: 100%; outline: none; }
   input:focus, select:focus { border-color: var(--green); }
+  form.add input.qty { width: 76px; flex: none; text-align: center; padding: 13px 6px; }
+  .pill { flex: none; background: var(--bg); border: 1px solid var(--line); color: var(--text);
+    font-size: 14px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  li.done .pill { color: var(--muted); }
   .btn { background: var(--green); color: #fff; padding: 0 18px; font-size: 26px; font-weight: 600; }
   .btn:active { background: var(--green-d); }
   ul { list-style: none; margin: 0; padding: 0; }
@@ -96,7 +100,8 @@
   </header>
 
   <form class="add" id="addForm" autocomplete="off">
-    <input id="itemInput" placeholder="Ne alınacak? (örn: 2 ekmek)" enterkeyhint="done" maxlength="80">
+    <input id="itemInput" placeholder="Ne alınacak?" enterkeyhint="next" maxlength="80">
+    <input id="qtyInput" class="qty" placeholder="Adet" enterkeyhint="done" maxlength="10" aria-label="Adet">
     <button class="btn" type="submit" aria-label="Ekle">+</button>
   </form>
 
@@ -224,11 +229,18 @@ function row(it) {
   const who = it.done ? (it.doneBy ? `${it.doneBy} aldı` : "alındı") : (it.addedBy ? `${it.addedBy} ekledi` : "");
   li.innerHTML = `<div class="check">${it.done ? "✓" : ""}</div>
     <div class="body"><div class="name"></div><div class="meta"></div></div>
+    <button class="pill" aria-label="Adedi değiştir"></button>
     <button class="del" aria-label="Sil">✕</button>`;
   li.querySelector(".name").textContent = it.name;
   li.querySelector(".meta").textContent = who;
+  const pill = li.querySelector(".pill");
+  if (it.qty) pill.textContent = qtyText(it.qty); else pill.remove();
+  pill.addEventListener("click", () => {
+    const v = prompt(`${it.name}: adet`, it.qty || "");
+    if (v !== null) store?.setQty(it, v.trim().slice(0, 10));
+  });
   li.addEventListener("click", (e) => {
-    if (e.target.closest(".del")) return;
+    if (e.target.closest(".del, .pill")) return;
     navigator.vibrate?.(15);
     store?.toggle(it);
   });
@@ -250,14 +262,28 @@ $("addForm").addEventListener("submit", (e) => {
   e.preventDefault();
   if (!store) return;
   const name = $("itemInput").value.trim();
-  if (!name) return;
-  if (items.some((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"))) {
-    $("itemInput").select(); return; // zaten listede
+  const qty = $("qtyInput").value.trim();
+  if (!name) { $("itemInput").focus(); return; }
+  const same = items.find((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"));
+  if (same) {
+    if (!qty || qty === same.qty) { $("itemInput").select(); return; } // zaten listede
+    store.setQty(same, qty); // zaten listede: sadece adedi güncelle
+  } else {
+    store.add({ name, qty, done: false, addedBy: me });
   }
-  store.add({ name, done: false, addedBy: me });
-  $("itemInput").value = "";
+  $("itemInput").value = ""; $("qtyInput").value = "";
   $("itemInput").focus();
 });
+
+// "Ne alınacak?" kutusunda Enter: adet kutusuna geç
+$("itemInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && $("itemInput").value.trim() && !$("qtyInput").value) {
+    e.preventDefault(); $("qtyInput").focus();
+  }
+});
+
+// Sadece sayıysa "2 adet", değilse yazıldığı gibi ("1 kg", "2 paket")
+function qtyText(q) { return /^\d+([.,]\d+)?$/.test(q) ? `${q} adet` : q; }
 
 $("clearDone").addEventListener("click", () => {
   if (confirm("Alınanlar listeden silinsin mi?")) store?.clearDone();
@@ -300,6 +326,7 @@ function demoStore() {
   return {
     add: async (d) => { data.push({ ...d, id: crypto.randomUUID(), createdAt: Date.now() }); save(); },
     toggle: async (it) => { const x = data.find((i) => i.id === it.id); x.done = !x.done; x.doneBy = x.done ? me : null; x.doneAt = Date.now(); save(); },
+    setQty: async (it, qty) => { data.find((i) => i.id === it.id).qty = qty; save(); },
     remove: async (it) => { data = data.filter((i) => i.id !== it.id); save(); },
     clearDone: async () => { data = data.filter((i) => !i.done); save(); }
   };
@@ -410,6 +437,7 @@ async function openList() {
   store = {
     add: (d) => fs.addDoc(col, { ...d, createdAt: fs.serverTimestamp() }),
     toggle: (it) => fs.updateDoc(fs.doc(col, it.id), { done: !it.done, doneBy: !it.done ? me : null, doneAt: fs.serverTimestamp() }),
+    setQty: (it, qty) => fs.updateDoc(fs.doc(col, it.id), { qty }),
     remove: (it) => fs.deleteDoc(fs.doc(col, it.id)),
     clearDone: async () => {
       const b = fs.writeBatch(db);
