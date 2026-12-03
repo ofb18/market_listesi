@@ -36,7 +36,15 @@
   input, select { font: inherit; font-size: 17px; padding: 13px 14px; border-radius: 12px;
     border: 1px solid var(--line); background: var(--card); color: var(--text); width: 100%; outline: none; }
   input:focus, select:focus { border-color: var(--green); }
-  form.add input.qty { width: 76px; flex: none; text-align: center; padding: 13px 6px; }
+  form.add input:first-child { min-width: 0; }
+  form.add input.qty { width: 64px; flex: none; text-align: center; padding: 13px 4px; }
+  form.add select.unit { width: auto; flex: none; padding: 13px 4px 13px 8px; }
+  @media (max-width: 380px) {
+    form.add { gap: 6px; }
+    form.add input.qty { width: 54px; }
+    form.add select.unit { padding: 13px 2px 13px 6px; font-size: 16px; }
+    .btn { padding: 0 14px; }
+  }
   form.add input.qty.need { border-color: var(--danger); animation: shake .3s; }
   @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   .pill { flex: none; background: var(--bg); border: 1px solid var(--line); color: var(--text);
@@ -127,7 +135,8 @@
 
   <form class="add" id="addForm" autocomplete="off">
     <input id="itemInput" placeholder="Ne alınacak?" enterkeyhint="next" maxlength="80">
-    <input id="qtyInput" class="qty" placeholder="Adet" enterkeyhint="done" maxlength="10" aria-label="Adet">
+    <input id="qtyInput" class="qty" placeholder="Miktar" inputmode="decimal" enterkeyhint="done" maxlength="6" aria-label="Miktar">
+    <select id="unitInput" class="unit" aria-label="Birim"></select>
     <button class="btn" type="submit" aria-label="Ekle">+</button>
     <ul id="sugg" class="hidden" role="listbox"></ul>
   </form>
@@ -301,8 +310,8 @@ function row(it) {
   const pill = li.querySelector(".pill");
   if (it.qty) pill.textContent = qtyText(it.qty); else pill.remove();
   pill.addEventListener("click", () => {
-    const v = prompt(`${it.name}: adet`, it.qty || "");
-    if (v !== null && v.trim()) store?.setQty(it, v.trim().slice(0, 10)); // adet boş bırakılamaz
+    const v = prompt(`${it.name}: miktar (ör. 3 kg, 2 adet, 1 demet)`, qtyText(it.qty || ""));
+    if (v !== null && v.trim()) store?.setQty(it, v.trim().slice(0, 16)); // miktar boş bırakılamaz
   });
   li.addEventListener("click", (e) => {
     if (e.target.closest(".del, .pill")) return;
@@ -416,9 +425,46 @@ function pickSugg(i) {
   navigator.vibrate?.(15);
   $("itemInput").value = suggList[i];
   hideSugg();
+  autoUnit();
   askQty();
 }
+
+// ---------- Birim (adet, kg, lt, demet, metre…) ----------
+const BIRIMLER = window.BIRIMLER || ["adet", "kg", "lt", "paket"];
+$("unitInput").replaceChildren(...BIRIMLER.map((b) => new Option(b, b)));
+let unitTouched = false; // kullanıcı birimi elle seçtiyse ürün adına göre değiştirme
+$("unitInput").addEventListener("change", () => { unitTouched = true; });
+
+// Önce bu ürünü daha önce hangi birimle eklediniz, yoksa ürün listesindeki öneri, o da yoksa "adet"
+function unitFor(name) {
+  const n = norm(name);
+  if (!n) return "adet";
+  // Birimsiz eski kayıtlar ("2") sayılmaz: o zaman birim seçimi yoktu
+  const prev = [...items].sort((a, b) => ms(b.createdAt) - ms(a.createdAt))
+    .find((i) => norm(i.name) === n && /\D\s*$/.test(String(i.qty || "")));
+  const pu = prev && splitQty(prev.qty)[1];
+  if (pu) return pu;
+  for (const [k, u] of Object.entries(window.BIRIM_OZEL || {})) if (norm(k) === n) return u;
+  const words = n.split(" ");
+  for (const [u, kws] of window.BIRIM_KURAL || []) {
+    for (const kw of kws) {
+      const k = norm(kw);
+      if (k.includes(" ") ? n.includes(k) : words.some((w) => w === k || (k.length >= 5 && w.startsWith(k)))) return u;
+    }
+  }
+  return "adet";
+}
+function autoUnit() { if (!unitTouched) $("unitInput").value = unitFor($("itemInput").value); }
+// "3 kg" → ["3", "kg"]; sadece sayıysa birim "adet"
+function splitQty(q) {
+  const m = String(q).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+  if (!m) return [q, ""];
+  const u = m[2] && BIRIMLER.find((b) => low(b) === low(m[2]));
+  return [m[1], m[2] ? u || "" : "adet"];
+}
+
 $("itemInput").addEventListener("input", suggest);
+$("itemInput").addEventListener("input", autoUnit);
 $("itemInput").addEventListener("blur", () => setTimeout(hideSugg, 150));
 $("itemInput").addEventListener("keydown", (e) => {
   if ($("sugg").classList.contains("hidden")) return;
@@ -435,9 +481,11 @@ $("addForm").addEventListener("submit", (e) => {
   e.preventDefault();
   if (!store) return;
   const name = $("itemInput").value.trim();
-  const qty = $("qtyInput").value.trim();
+  const num = $("qtyInput").value.trim();
   if (!name) { $("itemInput").focus(); return; }
-  if (!qty) { askQty(); return; } // adet zorunlu
+  if (!num) { askQty(); return; } // miktar zorunlu
+  // Sadece sayı yazıldıysa seçili birimi ekle ("3" + kg → "3 kg"); "yarım kilo" gibi yazıldıysa olduğu gibi
+  const qty = /^\d+([.,]\d+)?$/.test(num) ? `${num} ${$("unitInput").value}` : num;
   const same = items.find((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"));
   if (same) {
     if (qty === same.qty) { $("itemInput").select(); return; } // zaten listede
@@ -446,6 +494,7 @@ $("addForm").addEventListener("submit", (e) => {
     store.add({ name, qty, done: false, addedBy: me });
   }
   $("itemInput").value = ""; $("qtyInput").value = "";
+  unitTouched = false; $("unitInput").value = "adet";
   $("itemInput").focus();
 });
 
