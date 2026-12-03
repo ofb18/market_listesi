@@ -74,6 +74,9 @@
   .name { font-size: 17px; word-wrap: break-word; }
   .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .meta span { white-space: nowrap; }
+  .mk { display: inline-block; margin-top: 5px; background: transparent; border: 1px solid var(--line); color: var(--muted);
+    font-size: 13px; padding: 4px 11px; border-radius: 999px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mk.none { border-style: dashed; color: var(--green); border-color: var(--green); }
   @media (max-width: 380px) {
     li { gap: 8px; padding: 10px 10px; }
     .ico { width: 32px; height: 32px; }
@@ -162,7 +165,7 @@
     <ul id="sugg" class="hidden" role="listbox"></ul>
   </form>
 
-  <div id="moveHint" class="hint hidden">İpucu: ürünü başka markete taşımak için üstüne basılı tut.</div>
+  <div id="moveHint" class="hint hidden">İpucu: marketini değiştirmek için ürünün altındaki 📍 etiketine dokun.</div>
   <ul id="todo"></ul>
   <div id="empty" class="empty hidden"><div>🧺</div><span id="emptyText">Liste boş. Yukarıdan ekleyin.</span></div>
 
@@ -342,6 +345,16 @@ function row(it) {
   const meta = li.querySelector(".meta");
   meta.append(Object.assign(document.createElement("span"), { textContent: who }), " · ",
     Object.assign(document.createElement("span"), { textContent: when(it.done ? it.doneAt : it.createdAt) }));
+  // Market etiketi: dokununca market seç / değiştir
+  if (markets.length && !it.done) {
+    const m = markets.find((x) => x.id === marketOf(it));
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "mk" + (m ? "" : " none");
+    b.textContent = m ? "📍 " + m.name : "📍 Market seç";
+    b.setAttribute("aria-label", "Marketini değiştir");
+    b.addEventListener("click", () => moveItem(it));
+    li.querySelector(".body").append(b);
+  }
   const pill = li.querySelector(".pill");
   if (it.qty) pill.textContent = qtyText(it.qty); else pill.remove();
   pill.addEventListener("click", () => {
@@ -353,7 +366,7 @@ function row(it) {
   const openMove = () => { if (fired) return; fired = true; clearTimeout(timer); navigator.vibrate?.(30); moveItem(it); };
   li.addEventListener("pointerdown", (e) => {
     fired = false;
-    if (e.button !== 0 || e.target.closest(".del, .pill, .price")) return;
+    if (e.button !== 0 || e.target.closest(".del, .pill, .price, .mk")) return;
     x0 = e.clientX; y0 = e.clientY;
     timer = setTimeout(openMove, 550);
   });
@@ -361,7 +374,7 @@ function row(it) {
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) li.addEventListener(ev, () => clearTimeout(timer));
   li.addEventListener("contextmenu", (e) => { e.preventDefault(); openMove(); });
   li.addEventListener("click", (e) => {
-    if (fired || e.target.closest(".del, .pill, .price")) return;
+    if (fired || e.target.closest(".del, .pill, .price, .mk")) return;
     navigator.vibrate?.(15);
     store?.toggle(it);
   });
@@ -445,10 +458,24 @@ function moveItem(it) {
     return sheet(it.name, "Önce bir market ekle, sonra ürünü oraya taşıyabilirsin.", [{ label: "+ Market ekle", run: newMarket }]);
   }
   const cur = marketOf(it);
-  sheet(it.name, "Hangi markete taşınsın?", [
-    ...markets.map((m) => ({ label: m.name, on: cur === m.id, run: () => store.setMarket(it, m.id) })),
-    { label: "Market seçilmedi", on: cur === "", run: () => store.setMarket(it, "") },
+  const set = (id) => { rememberMarket(it.name, id); store.setMarket(it, id); };
+  sheet(it.name, "Hangi markette alınacak?", [
+    ...markets.map((m) => ({ label: m.name, on: cur === m.id, run: () => set(m.id) })),
+    { label: "Market seçilmedi", on: cur === "", run: () => set("") },
   ]);
+}
+
+// Ürün-market eşleşmesini hatırla: Tümü'nden eklenince ürün bildiği markete gider
+function rememberMarket(name, id) {
+  const map = JSON.parse(localStorage.getItem("urunMarket") || "{}");
+  if (id) map[low(name)] = id; else delete map[low(name)];
+  localStorage.setItem("urunMarket", JSON.stringify(map));
+}
+function knownMarket(name) {
+  const k = low(name);
+  const last = items.filter((i) => low(i.name) === k && marketOf(i)).sort((a, b) => ms(b.createdAt) - ms(a.createdAt))[0];
+  const id = last ? marketOf(last) : JSON.parse(localStorage.getItem("urunMarket") || "{}")[k];
+  return markets.some((m) => m.id === id) ? id : "";
 }
 
 // Basit seçim penceresi
@@ -660,7 +687,9 @@ $("addForm").addEventListener("submit", (e) => {
     if (qty === same.qty) { $("itemInput").select(); return; } // zaten listede
     store.setQty(same, qty); // zaten listede: sadece adedi güncelle
   } else {
-    store.add({ name, qty, done: false, addedBy: me, market: curMarket });
+    const market = curMarket || knownMarket(name);
+    if (curMarket) rememberMarket(name, curMarket);
+    store.add({ name, qty, done: false, addedBy: me, market });
   }
   $("itemInput").value = ""; $("qtyInput").value = ""; hideSugg();
   unitTouched = false; $("unitInput").value = "adet";
