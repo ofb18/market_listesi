@@ -76,7 +76,8 @@
   .cardhead { display: flex; justify-content: space-between; align-items: center; }
   .cardhead .ghost { font-size: 20px; padding: 4px 8px; }
   .or { text-align: center; color: var(--muted); font-size: 13px; margin: 16px 0 8px; }
-  .textbtn { background: transparent; color: var(--green); font-size: 14px; padding: 6px 0; }
+  .textbtn { background: transparent; color: var(--green); font-size: 14px; padding: 6px 0; text-decoration: none; }
+  .textbtn.danger { color: var(--danger); }
   .links { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
   .err { color: var(--danger); font-size: 14px; margin-top: 10px; min-height: 1em; }
   .ok { color: var(--green); }
@@ -184,6 +185,11 @@
       </div>
 
       <button class="btn plain" type="button" id="logoutBtn">Çıkış yap</button>
+      <div class="links">
+        <a class="textbtn" href="gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a>
+        <button class="textbtn danger" type="button" id="deleteBtn">Hesabımı sil</button>
+      </div>
+      <div id="deleteMsg" class="err"></div>
     </div>
     <div id="demoNote" class="note hidden">Firebase bağlanınca burada giriş, eşini ekleme ve çıkış seçenekleri görünecek.</div>
   </div>
@@ -519,6 +525,51 @@ async function logout() {
   await fb.A.signOut(fb.auth);
 }
 $("logoutBtn").addEventListener("click", () => { if (confirm("Çıkış yapılsın mı?")) logout(); });
+
+// Hesabı ve verileri sil (Google Play şartı): kendi listelerin silinir, eşinin listesinden çıkarılırsın.
+$("deleteBtn").addEventListener("click", async () => {
+  const out = $("deleteMsg"); out.className = "err"; out.textContent = "";
+  if (!confirm("Hesabın silinsin mi?\n\nKendi listen ve içindeki tüm ürünler silinir, eşinin listesinden çıkarılırsın. Bu geri alınamaz.")) return;
+  const { A, auth, fs, db } = fb;
+  const u = auth.currentUser;
+  try {
+    // 1) Kimliği yeniden doğrula (Firebase silme için yakın zamanda giriş ister)
+    if (u.providerData.some((p) => p.providerId === "google.com")) {
+      await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+    } else {
+      const pass = prompt("Onay için şifreni yaz:");
+      if (!pass) return;
+      await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, pass));
+    }
+    out.className = "err ok"; out.textContent = "Siliniyor…";
+    stopListening();
+    // 2) Listeler
+    const lists = await fs.getDocs(fs.query(fs.collection(db, "lists"), fs.where("members", "array-contains", u.email)));
+    for (const l of lists.docs) {
+      if (l.data().owner === u.uid) {
+        const its = await fs.getDocs(fs.collection(l.ref, "items"));
+        for (let i = 0; i < its.docs.length; i += 400) {
+          const b = fs.writeBatch(db);
+          its.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+          await b.commit();
+        }
+        await fs.deleteDoc(l.ref);
+      } else {
+        await fs.updateDoc(l.ref, { members: fs.arrayRemove(u.email) });
+      }
+    }
+    // 3) Hesap
+    localStorage.removeItem("listId"); localStorage.removeItem("name");
+    listId = ""; me = ""; myLists = [];
+    await A.deleteUser(u);
+    alert("Hesabın ve verilerin silindi.");
+  } catch (err) {
+    console.error(err);
+    out.className = "err";
+    out.textContent = SILENT.includes(err.code) ? "" : "Silinemedi: " + (AUTH_ERR[err.code] || err.code || err.message);
+    if (auth.currentUser && !store) onUser(auth.currentUser);
+  }
+});
 $("verifyLogout").addEventListener("click", logout);
 
 // Giriş ekranı
