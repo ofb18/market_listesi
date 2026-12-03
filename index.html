@@ -37,6 +37,8 @@
     border: 1px solid var(--line); background: var(--card); color: var(--text); width: 100%; outline: none; }
   input:focus, select:focus { border-color: var(--green); }
   form.add input.qty { width: 76px; flex: none; text-align: center; padding: 13px 6px; }
+  form.add input.qty.need { border-color: var(--danger); animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   .pill { flex: none; background: var(--bg); border: 1px solid var(--line); color: var(--text);
     font-size: 14px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
   li.done .pill { color: var(--muted); }
@@ -48,6 +50,19 @@
   .check { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line);
     display: grid; place-items: center; color: #fff; font-size: 15px; }
   li.done .check { background: var(--green); border-color: var(--green); }
+  .ico { flex: none; font-size: 26px; width: 32px; text-align: center; line-height: 1; }
+  li.done .ico { filter: grayscale(1); }
+  .quickbtn { width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--line);
+    padding: 11px 14px; font-size: 15px; font-weight: 600; text-align: left; display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .quick { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px 12px; margin-bottom: 12px; }
+  .quick h3 { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 12px 2px 8px; font-weight: 600; }
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+  .chip { background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 12px;
+    padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; line-height: 1.2; position: relative; }
+  .chip span { font-size: 30px; line-height: 1; }
+  .chip:active { transform: scale(.95); }
+  .chip.on { border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, var(--card)); }
+  .chip.on::after { content: "✓"; position: absolute; top: 3px; right: 6px; color: var(--green); font-weight: 700; font-size: 13px; }
   .body { flex: 1; min-width: 0; }
   .name { font-size: 17px; word-wrap: break-word; }
   .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -105,6 +120,8 @@
     <input id="qtyInput" class="qty" placeholder="Adet" enterkeyhint="done" maxlength="10" aria-label="Adet">
     <button class="btn" type="submit" aria-label="Ekle">+</button>
   </form>
+  <button type="button" id="quickBtn" class="quickbtn">🧺 Hazır listeden ekle <span id="quickArrow">▾</span></button>
+  <div id="quick" class="quick hidden"></div>
 
   <ul id="todo"></ul>
   <div id="empty" class="empty hidden"><div>🧺</div>Liste boş. Yukarıdan ekleyin.</div>
@@ -234,6 +251,7 @@ function row(it) {
   if (it.done) li.className = "done";
   const who = it.done ? (it.doneBy ? `${it.doneBy} aldı` : "alındı") : (it.addedBy ? `${it.addedBy} ekledi` : "");
   li.innerHTML = `<div class="check">${it.done ? "✓" : ""}</div>
+    <div class="ico" aria-hidden="true">${iconFor(it.name)}</div>
     <div class="body"><div class="name"></div><div class="meta"></div></div>
     <button class="pill" aria-label="Adedi değiştir"></button>
     <button class="del" aria-label="Sil">✕</button>`;
@@ -243,7 +261,7 @@ function row(it) {
   if (it.qty) pill.textContent = qtyText(it.qty); else pill.remove();
   pill.addEventListener("click", () => {
     const v = prompt(`${it.name}: adet`, it.qty || "");
-    if (v !== null) store?.setQty(it, v.trim().slice(0, 10));
+    if (v !== null && v.trim()) store?.setQty(it, v.trim().slice(0, 10)); // adet boş bırakılamaz
   });
   li.addEventListener("click", (e) => {
     if (e.target.closest(".del, .pill")) return;
@@ -262,7 +280,83 @@ function render() {
   $("empty").classList.toggle("hidden", todo.length > 0);
   $("doneHeader").classList.toggle("hidden", done.length === 0);
   $("doneCount").textContent = done.length;
+  if (!$("quick").classList.contains("hidden")) renderQuick();
 }
+
+// ---------- Hazır malzemeler ve görseller ----------
+const CATALOG = [
+  ["Kahvaltı", [["Ekmek", "🍞"], ["Süt", "🥛"], ["Yumurta", "🥚"], ["Peynir", "🧀"], ["Zeytin", "🫒"], ["Tereyağı", "🧈"],
+    ["Bal", "🍯"], ["Reçel", "🍓"], ["Yoğurt", "🥣"], ["Çay", "🍵"], ["Kahve", "☕"], ["Sucuk", "🌭"]]],
+  ["Meyve & Sebze", [["Domates", "🍅"], ["Salatalık", "🥒"], ["Patates", "🥔"], ["Soğan", "🧅"], ["Sarımsak", "🧄"], ["Biber", "🫑"],
+    ["Limon", "🍋"], ["Maydanoz", "🌿"], ["Marul", "🥬"], ["Havuç", "🥕"], ["Elma", "🍎"], ["Muz", "🍌"], ["Portakal", "🍊"], ["Üzüm", "🍇"]]],
+  ["Et & Tavuk", [["Tavuk", "🍗"], ["Kıyma", "🥩"], ["Kuşbaşı", "🥩"], ["Balık", "🐟"]]],
+  ["Temel gıda", [["Pirinç", "🍚"], ["Makarna", "🍝"], ["Un", "🌾"], ["Şeker", "🍬"], ["Tuz", "🧂"], ["Ayçiçek yağı", "🌻"],
+    ["Zeytinyağı", "🫒"], ["Mercimek", "🫘"], ["Nohut", "🫘"], ["Bulgur", "🌾"], ["Salça", "🥫"], ["Su", "💧"]]],
+  ["Atıştırmalık & İçecek", [["Bisküvi", "🍪"], ["Çikolata", "🍫"], ["Cips", "🍟"], ["Kuruyemiş", "🥜"], ["Meyve suyu", "🧃"],
+    ["Ayran", "🥛"], ["Maden suyu", "🥤"], ["Dondurma", "🍦"]]],
+  ["Temizlik", [["Çamaşır deterjanı", "🧺"], ["Bulaşık deterjanı", "🧽"], ["Tuvalet kağıdı", "🧻"], ["Peçete", "🧻"],
+    ["Sabun", "🧼"], ["Şampuan", "🧴"], ["Diş macunu", "🪥"], ["Çöp poşeti", "🗑️"]]]
+];
+// Kendi yazılan ürünler için ek anahtar kelimeler
+const EXTRA_ICONS = {
+  "kaşar": "🧀", "lor": "🧀", "simit": "🥯", "poğaça": "🥐", "açma": "🥐", "kruvasan": "🥐", "pide": "🍞", "lavaş": "🍞",
+  "dana": "🥩", "kuzu": "🥩", "et": "🥩", "köfte": "🥩", "biftek": "🥩", "sosis": "🌭", "salam": "🌭", "pastırma": "🥩", "hindi": "🍗",
+  "mantar": "🍄", "patlıcan": "🍆", "kabak": "🥒", "brokoli": "🥦", "mısır": "🌽", "ıspanak": "🥬", "lahana": "🥬", "turp": "🥕",
+  "karpuz": "🍉", "kavun": "🍈", "çilek": "🍓", "kiraz": "🍒", "vişne": "🍒", "armut": "🍐", "şeftali": "🍑", "kayısı": "🍑",
+  "ananas": "🍍", "avokado": "🥑", "mandalina": "🍊", "kivi": "🥝", "nar": "🍎", "hurma": "🌴", "fındık": "🥜", "fıstık": "🥜",
+  "ceviz": "🥜", "badem": "🥜", "fasulye": "🫘", "ketçap": "🥫", "mayonez": "🥫", "turşu": "🥒", "tahin": "🍯", "pekmez": "🍯",
+  "kola": "🥤", "gazoz": "🥤", "soda": "🥤", "kek": "🍰", "pasta": "🎂", "gofret": "🍫", "kraker": "🍪", "lokum": "🍬",
+  "baharat": "🧂", "karabiber": "🧂", "deterjan": "🧴", "çamaşır suyu": "🧴", "yumuşatıcı": "🧴", "sünger": "🧽",
+  "mendil": "🧻", "ıslak mendil": "🧻", "bebek bezi": "👶", "pil": "🔋", "ampul": "💡", "kedi maması": "🐱", "köpek maması": "🐶"
+};
+const ICONS = Object.entries(Object.fromEntries([
+  ...CATALOG.flatMap(([, list]) => list.map(([n, e]) => [n.toLocaleLowerCase("tr"), e])),
+  ...Object.entries(EXTRA_ICONS)
+])).sort((a, b) => b[0].length - a[0].length); // uzun eşleşme önce: "zeytinyağı" > "zeytin"
+
+function iconFor(name) {
+  const n = name.toLocaleLowerCase("tr");
+  const words = n.split(/[^a-zçğıöşü]+/).filter(Boolean);
+  for (const [kw, e] of ICONS) {
+    if (kw.includes(" ") ? n.includes(kw)
+        : words.some((w) => w === kw || (kw.length >= 4 && w.startsWith(kw)))) return e;
+  }
+  return "🛒";
+}
+
+const onList = (name) => items.some((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"));
+
+function renderQuick() {
+  $("quick").replaceChildren(...CATALOG.flatMap(([cat, list]) => {
+    const h = document.createElement("h3"); h.textContent = cat;
+    const grid = document.createElement("div"); grid.className = "chips";
+    grid.append(...list.map(([name, emoji]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip" + (onList(name) ? " on" : "");
+      b.innerHTML = `<span aria-hidden="true">${emoji}</span>`;
+      b.append(name);
+      b.addEventListener("click", () => { // adı kutuya yaz, adet sor
+        navigator.vibrate?.(15);
+        $("itemInput").value = name;
+        $("qtyInput").value = "";
+        setQuick(false); // paneli kapat, liste görünsün
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        askQty();
+      });
+      return b;
+    }));
+    return [h, grid];
+  }));
+}
+
+function setQuick(open) {
+  $("quick").classList.toggle("hidden", !open);
+  $("quickArrow").textContent = open ? "▴" : "▾";
+  localStorage.setItem("quickOpen", open ? "1" : "");
+  if (open) renderQuick();
+}
+$("quickBtn").addEventListener("click", () => setQuick($("quick").classList.contains("hidden")));
+setQuick(!!localStorage.getItem("quickOpen"));
 
 $("addForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -270,9 +364,10 @@ $("addForm").addEventListener("submit", (e) => {
   const name = $("itemInput").value.trim();
   const qty = $("qtyInput").value.trim();
   if (!name) { $("itemInput").focus(); return; }
+  if (!qty) { askQty(); return; } // adet zorunlu
   const same = items.find((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"));
   if (same) {
-    if (!qty || qty === same.qty) { $("itemInput").select(); return; } // zaten listede
+    if (qty === same.qty) { $("itemInput").select(); return; } // zaten listede
     store.setQty(same, qty); // zaten listede: sadece adedi güncelle
   } else {
     store.add({ name, qty, done: false, addedBy: me });
@@ -287,6 +382,12 @@ $("itemInput").addEventListener("keydown", (e) => {
     e.preventDefault(); $("qtyInput").focus();
   }
 });
+
+function askQty() {
+  const q = $("qtyInput");
+  q.classList.add("need"); q.focus();
+  setTimeout(() => q.classList.remove("need"), 1200);
+}
 
 // Sadece sayıysa "2 adet", değilse yazıldığı gibi ("1 kg", "2 paket")
 function qtyText(q) { return /^\d+([.,]\d+)?$/.test(q) ? `${q} adet` : q; }
