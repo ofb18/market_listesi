@@ -79,11 +79,12 @@
     .ico { width: 32px; height: 32px; }
     .name { font-size: 16px; }
     .pill { padding: 3px 8px; font-size: 13px; }
-    .del { padding: 4px 2px; }
+    .del, .price { padding: 4px 2px; }
   }
   li.done .name { text-decoration: line-through; color: var(--muted); }
   li.done { opacity: .7; }
   .del { background: transparent; color: var(--muted); font-size: 20px; padding: 4px 6px; }
+  .price { background: transparent; color: var(--green); font-size: 17px; font-weight: 700; padding: 4px 6px; }
   .section { display: flex; justify-content: space-between; align-items: center;
     color: var(--muted); font-size: 13px; margin: 18px 4px 8px; text-transform: uppercase; letter-spacing: .04em; }
   .link { background: transparent; color: var(--danger); font-size: 13px; padding: 4px; text-transform: none; letter-spacing: 0; }
@@ -335,6 +336,7 @@ function row(it) {
     <div class="ico" aria-hidden="true">${iconFor(it.name)}</div>
     <div class="body"><div class="name"></div><div class="meta"></div></div>
     <button class="pill" aria-label="Adedi değiştir"></button>
+    <button class="price" aria-label="Fiyatlara bak">₺</button>
     <button class="del" aria-label="Sil">✕</button>`;
   li.querySelector(".name").textContent = it.name;
   const meta = li.querySelector(".meta");
@@ -351,7 +353,7 @@ function row(it) {
   const openMove = () => { if (fired) return; fired = true; clearTimeout(timer); navigator.vibrate?.(30); moveItem(it); };
   li.addEventListener("pointerdown", (e) => {
     fired = false;
-    if (e.button !== 0 || e.target.closest(".del, .pill")) return;
+    if (e.button !== 0 || e.target.closest(".del, .pill, .price")) return;
     x0 = e.clientX; y0 = e.clientY;
     timer = setTimeout(openMove, 550);
   });
@@ -359,10 +361,15 @@ function row(it) {
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) li.addEventListener(ev, () => clearTimeout(timer));
   li.addEventListener("contextmenu", (e) => { e.preventDefault(); openMove(); });
   li.addEventListener("click", (e) => {
-    if (fired || e.target.closest(".del, .pill")) return;
+    if (fired || e.target.closest(".del, .pill, .price")) return;
     navigator.vibrate?.(15);
     store?.toggle(it);
   });
+  // Fiyatlar: devletin Market Fiyatı sitesinde bu ürünün araması açılır
+  const price = li.querySelector(".price");
+  if (it.done) price.remove();
+  else price.addEventListener("click", () =>
+    window.open("https://marketfiyati.org.tr/ara?q=" + encodeURIComponent(it.name), "_blank", "noopener"));
   li.querySelector(".del").addEventListener("click", () => store?.remove(it));
   return li;
 }
