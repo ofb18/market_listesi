@@ -236,6 +236,7 @@
 </div>
 
 <script src="ikonlar.js"></script>
+<script src="urunler.js"></script>
 <script type="module">
 // ============================================================
 // FIREBASE AYARLARI: Firebase konsolundaki firebaseConfig bloğu
@@ -333,10 +334,12 @@ const EXTRA_WORDS = ["mantar", "patlıcan", "brokoli", "mısır", "ıspanak", "l
 const ICONS = [...Object.keys(IKON).map((k) => [k, k]), ...Object.entries(IKON_ALIAS)]
   .filter(([, k]) => IKON[k]).sort((a, b) => b[0].length - a[0].length);
 
+let ICONS_N; // Türkçe harfsiz hali: "sut" da süt çizimini alır
 function iconFor(name) {
-  const n = name.toLocaleLowerCase("tr");
-  const words = n.split(/[^a-zçğıöşü]+/).filter(Boolean);
-  for (const [kw, key] of ICONS) {
+  ICONS_N ??= ICONS.map(([kw, key]) => [norm(kw), key]);
+  const n = norm(name);
+  const words = n.split(" ").filter(Boolean);
+  for (const [kw, key] of ICONS_N) {
     if (kw.includes(" ") ? n.includes(kw)
         : words.some((w) => w === kw || (kw.length >= 4 && w.startsWith(kw)))) return IKON[key];
   }
@@ -352,25 +355,49 @@ const onList = (name) => items.some((i) => !i.done && i.name.toLocaleLowerCase("
 const low = (s) => s.toLocaleLowerCase("tr");
 const cap = (s) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
 const SUGGEST = [...new Set(
-  [...Object.keys(IKON), ...Object.keys(IKON_ALIAS), ...EXTRA_WORDS]
+  [...(window.URUNLER || []), ...Object.keys(IKON), ...Object.keys(IKON_ALIAS), ...EXTRA_WORDS]
     .filter((k) => k.length > 2 || k === "su" || k === "un").map(cap)
 )];
 let suggList = [], suggSel = -1;
 
-function suggest() {
-  const q = low($("itemInput").value.trim());
-  if (!q) return hideSugg();
-  // Daha önce yazılan ürünler + hazır liste; başı eşleşenler önce
-  const used = [...new Set(items.map((i) => i.name))];
-  const pool = [...new Set([...used, ...SUGGEST])];
-  const starts = [], inside = [];
-  for (const n of pool) {
-    const l = low(n);
-    if (l === q) starts.unshift(n); // tam eşleşme en üstte
-    else if (l.startsWith(q) || l.split(" ").some((w) => w.startsWith(q))) starts.push(n);
-    else if (q.length >= 3 && l.includes(q)) inside.push(n);
+// Türkçe harfsiz ve büyük/küçük harf farksız karşılaştırma: "Süt" = "sut", "Pirinç" = "pirinc"
+const norm = (s) => low(s).replace(/[çğıöşüâîû]/g, (c) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" })[c])
+  .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+// İki kelime arası harf farkı (yazım hatası toleransı için)
+function lev(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++)
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
   }
-  suggList = [...starts, ...inside].slice(0, 6);
+  return prev[b.length];
+}
+// "prinç" → "pirinç": yazılanı kelimenin aynı uzunluktaki başıyla karşılaştır
+function close(q, w) {
+  const tol = q.length >= 7 ? 2 : q.length >= 4 ? 1 : 0;
+  if (!tol) return false;
+  for (let L = q.length - 1; L <= q.length + 1; L++) if (L > 0 && L <= w.length && lev(q, w.slice(0, L)) <= tol) return true;
+  return false;
+}
+
+function suggest() {
+  const q = norm($("itemInput").value);
+  if (!q) return hideSugg();
+  // Daha önce yazılan ürünler + hazır liste. Sıra: tam eşleşme, başı tutan, kelime başı tutan, içinde geçen, yazım hatalı
+  const used = items.map((i) => i.name), seen = new Set(), found = [];
+  for (const n of [...used, ...SUGGEST]) {
+    const l = norm(n);
+    if (seen.has(l)) continue;
+    seen.add(l);
+    const words = l.split(" ");
+    const score = l === q ? 0 : l.startsWith(q) ? 1 : words.some((w) => w.startsWith(q)) ? 2
+      : q.length >= 3 && l.includes(q) ? 3 : words.some((w) => close(q, w)) || close(q, l) ? 4 : -1;
+    if (score >= 0) found.push({ n, score, used: used.includes(n) ? 0 : 1 });
+  }
+  found.sort((a, b) => a.score - b.score || a.used - b.used || a.n.length - b.n.length);
+  suggList = found.slice(0, 6).map((f) => f.n);
   suggSel = -1;
   if (!suggList.length) return hideSugg();
   $("sugg").replaceChildren(...suggList.map((n, i) => {
