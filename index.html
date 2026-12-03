@@ -30,11 +30,12 @@
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 4px; }
   .dot.on { background: var(--green); }
   button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; }
+  button:disabled { opacity: .6; cursor: default; }
   .ghost { background: transparent; color: var(--muted); padding: 8px; font-size: 22px; }
   form.add { display: flex; gap: 8px; position: sticky; top: 0; background: var(--bg); padding: 6px 0 10px; z-index: 2; }
-  input { font: inherit; font-size: 17px; padding: 13px 14px; border-radius: 12px;
+  input, select { font: inherit; font-size: 17px; padding: 13px 14px; border-radius: 12px;
     border: 1px solid var(--line); background: var(--card); color: var(--text); width: 100%; outline: none; }
-  input:focus { border-color: var(--green); }
+  input:focus, select:focus { border-color: var(--green); }
   .btn { background: var(--green); color: #fff; padding: 0 18px; font-size: 26px; font-weight: 600; }
   .btn:active { background: var(--green-d); }
   ul { list-style: none; margin: 0; padding: 0; }
@@ -55,22 +56,37 @@
   .empty { text-align: center; color: var(--muted); padding: 40px 0; }
   .empty div { font-size: 44px; }
   .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 20px; z-index: 10; }
-  .card { background: var(--card); border-radius: 18px; padding: 22px; width: 100%; max-width: 400px; }
+  .card { background: var(--card); border-radius: 18px; padding: 22px; width: 100%; max-width: 400px; max-height: 92vh; overflow: auto; }
   .card h2 { margin: 0 0 6px; font-size: 20px; }
   .card p { color: var(--muted); font-size: 14px; margin: 0 0 16px; line-height: 1.4; }
-  .card label { font-size: 13px; color: var(--muted); display: block; margin: 10px 0 4px; }
-  .card .btn { width: 100%; padding: 14px; font-size: 17px; margin-top: 16px; }
-  textarea { font: 13px ui-monospace, monospace; padding: 10px; border-radius: 12px; width: 100%;
-    border: 1px solid var(--line); background: var(--card); color: var(--text); outline: none; resize: vertical; }
-  .card .share { background: #0ea5e9; margin-top: 8px; }
-  .card { max-height: 92vh; overflow: auto; }
+  .card label { font-size: 13px; color: var(--muted); display: block; margin: 14px 0 4px; }
+  .card input { margin-bottom: 8px; }
+  .card .btn { width: 100%; padding: 14px; font-size: 17px; margin-top: 8px; }
+  .card .btn.plain { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 500; }
+  .card .btn.google { background: var(--card); color: var(--text); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .card .btn.share { background: #0ea5e9; }
+  .card .row { display: flex; gap: 8px; align-items: center; }
+  .card .row input { margin-bottom: 0; }
+  .card .row .btn { width: auto; margin-top: 0; font-size: 15px; padding: 13px 14px; flex: none; }
+  .cardhead { display: flex; justify-content: space-between; align-items: center; }
+  .cardhead .ghost { font-size: 20px; padding: 4px 8px; }
+  .or { text-align: center; color: var(--muted); font-size: 13px; margin: 16px 0 8px; }
+  .textbtn { background: transparent; color: var(--green); font-size: 14px; padding: 6px 0; }
+  .links { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .err { color: var(--danger); font-size: 14px; margin-top: 10px; min-height: 1em; }
+  .ok { color: var(--green); }
+  #members li { padding: 8px 10px; margin-bottom: 6px; font-size: 14px; gap: 8px; }
+  #members li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #members .del { font-size: 16px; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
   .hidden { display: none !important; }
   .banner { background: #fef3c7; color: #92400e; font-size: 13px; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div id="demoBanner" class="banner hidden">Deneme modu: liste sadece bu telefonda. Eşitleme için ⚙️ → Firebase ayarlarını yapıştır.</div>
+  <div id="demoBanner" class="banner hidden">Deneme modu: Firebase henüz bağlanmadı, liste sadece bu cihazda.</div>
   <header>
     <div>
       <h1>🛒 Market Listesi</h1>
@@ -94,24 +110,84 @@
   <ul id="done"></ul>
 </div>
 
-<div id="setup" class="overlay hidden">
-  <form class="card" id="setupForm">
+<!-- Giriş -->
+<div id="login" class="overlay hidden">
+  <div class="card">
     <h2>Hoş geldin 👋</h2>
-    <p>Eşinle <b>aynı aile kodunu</b> girersen aynı listeyi görürsünüz. Kodu tahmin edilmesi zor bir şey seç (en az 6 karakter).</p>
-    <label for="nameInput">Adın</label>
-    <input id="nameInput" placeholder="Örn: Ömer" required maxlength="20">
-    <label for="codeInput">Aile kodu</label>
-    <input id="codeInput" placeholder="Örn: ayse-omer-2026" required minlength="6" maxlength="40" autocapitalize="off">
-    <label for="cfgInput">Firebase ayarları <span id="cfgState"></span></label>
-    <textarea id="cfgInput" rows="4" placeholder="Firebase'in verdiği firebaseConfig bloğunu buraya yapıştır" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
-    <button class="btn" type="submit">Başla</button>
-    <button class="btn share hidden" type="button" id="shareBtn">📩 Eşime davet linki gönder</button>
-  </form>
+    <p>Eşinle ortak listeyi görmek için giriş yap.</p>
+    <button class="btn google" id="googleBtn" type="button">
+      <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>
+      Google ile giriş yap
+    </button>
+    <div class="or">ya da e-postayla</div>
+    <form id="emailForm">
+      <input id="emailInput" type="email" autocomplete="email" placeholder="E-posta" required autocapitalize="off">
+      <input id="passInput" type="password" autocomplete="current-password" placeholder="Şifre (en az 6 karakter)" required minlength="6">
+      <button class="btn" type="submit" id="emailSubmit">Giriş yap</button>
+    </form>
+    <div class="links">
+      <button class="textbtn" type="button" id="modeBtn">Hesabın yok mu? Hesap oluştur</button>
+      <button class="textbtn" type="button" id="forgotBtn">Şifremi unuttum</button>
+    </div>
+    <div id="loginErr" class="err"></div>
+  </div>
+</div>
+
+<!-- E-posta doğrulama -->
+<div id="verify" class="overlay hidden">
+  <div class="card">
+    <h2>E-postanı doğrula 📧</h2>
+    <p><b id="verifyEmail"></b> adresine bir link gönderdik. Linke dokun, sonra buraya dönüp aşağıdaki düğmeye bas. Göremezsen gereksiz (spam) klasörüne bak.</p>
+    <button class="btn" type="button" id="verifiedBtn">Doğruladım</button>
+    <button class="btn plain" type="button" id="resendBtn">Linki tekrar gönder</button>
+    <button class="btn plain" type="button" id="verifyLogout">Çıkış yap</button>
+    <div id="verifyErr" class="err"></div>
+  </div>
+</div>
+
+<!-- Ayarlar -->
+<div id="setup" class="overlay hidden">
+  <div class="card">
+    <div class="cardhead">
+      <h2>Ayarlar</h2>
+      <button class="ghost" type="button" id="closeSetup" aria-label="Kapat">✕</button>
+    </div>
+    <form id="nameForm">
+      <label for="nameInput">Listede görünen adın</label>
+      <div class="row">
+        <input id="nameInput" placeholder="Örn: Ömer" required maxlength="20">
+        <button class="btn" type="submit">Kaydet</button>
+      </div>
+    </form>
+
+    <div id="accountBox" class="hidden">
+      <div class="note" id="accountInfo"></div>
+
+      <label>Listeyi görenler</label>
+      <ul id="members"></ul>
+      <form id="inviteForm" class="row">
+        <input id="inviteEmail" type="email" placeholder="Eşinin e-postası" required autocapitalize="off">
+        <button class="btn" type="submit">Ekle</button>
+      </form>
+      <div class="note">Eşin bu adresle (Google ya da e-posta) giriş yapınca listeyi görür.</div>
+      <div id="inviteMsg" class="err"></div>
+      <button class="btn share" type="button" id="shareBtn">📩 Eşime haber ver</button>
+
+      <div id="listPick" class="hidden">
+        <label for="listSelect">Hangi liste?</label>
+        <select id="listSelect"></select>
+      </div>
+
+      <button class="btn plain" type="button" id="logoutBtn">Çıkış yap</button>
+    </div>
+    <div id="demoNote" class="note hidden">Firebase bağlanınca burada giriş, eşini ekleme ve çıkış seçenekleri görünecek.</div>
+  </div>
 </div>
 
 <script type="module">
 // ============================================================
-// 1) FIREBASE AYARLARI — Firebase konsolundan kopyalayıp buraya yapıştır
+// FIREBASE AYARLARI: Firebase konsolundaki firebaseConfig bloğu
+// (Bu bilgiler gizli değildir; erişimi giriş + Firestore kuralları korur.)
 // ============================================================
 const firebaseConfig = {
   apiKey: "BURAYA",
@@ -124,81 +200,21 @@ const firebaseConfig = {
 // ============================================================
 
 const $ = (id) => document.getElementById(id);
+const DEMO = firebaseConfig.apiKey === "BURAYA";
 
-// Davet linkinden gelen ayarları al: ...#davet=<kod>
-(function readInvite() {
-  const m = location.hash.match(/davet=([^&]+)/);
-  if (!m) return;
-  try {
-    const inv = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
-    if (inv.c?.apiKey) localStorage.setItem("cfg", JSON.stringify(inv.c));
-    if (inv.k) localStorage.setItem("family", inv.k);
-  } catch (e) { console.warn("Davet linki okunamadı", e); }
-  history.replaceState(null, "", location.pathname);
-})();
-
-// Yapıştırılan metinden (JS veya JSON) ayarları çıkar
-function parseConfig(text) {
-  const out = {};
-  for (const k of ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"]) {
-    const m = text.match(new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`));
-    if (m) out[k] = m[1];
-  }
-  return out.apiKey && out.projectId && out.appId ? out : null;
-}
-
-const fileCfg = firebaseConfig.apiKey !== "BURAYA" ? firebaseConfig : null;
-let cfg = fileCfg || JSON.parse(localStorage.getItem("cfg") || "null");
-const DEMO = !cfg;
 let me = localStorage.getItem("name") || "";
-let family = localStorage.getItem("family") || "";
 let items = [];
-let store; // { add, toggle, remove, clearDone, listen }
+let store;          // { add, toggle, remove, clearDone }
+let fb;             // { A, auth, fs, db }
+let user = null;
+let listId = localStorage.getItem("listId") || "";
+let listData = null; // { owner, ownerEmail, members }
+let myLists = [];    // [{ id, ownerEmail }]
+let unsubs = [];
 
-// ---------- Depolama: Firebase ya da deneme modu ----------
-async function firebaseStore(code) {
-  const v = "11.0.2";
-  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-app.js`);
-  const { getAuth, signInAnonymously } = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-auth.js`);
-  const fs = await import(`https://www.gstatic.com/firebasejs/${v}/firebase-firestore.js`);
-  const app = initializeApp(cfg);
-  await signInAnonymously(getAuth(app));
-  const db = fs.initializeFirestore(app, {
-    localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() })
-  });
-  const col = fs.collection(db, "lists", code, "items");
-  return {
-    add: (d) => fs.addDoc(col, { ...d, createdAt: fs.serverTimestamp() }),
-    toggle: (it) => fs.updateDoc(fs.doc(col, it.id), { done: !it.done, doneBy: !it.done ? me : null, doneAt: fs.serverTimestamp() }),
-    remove: (it) => fs.deleteDoc(fs.doc(col, it.id)),
-    clearDone: async () => {
-      const b = fs.writeBatch(db);
-      items.filter((i) => i.done).forEach((i) => b.delete(fs.doc(col, i.id)));
-      await b.commit();
-    },
-    listen: (cb) => fs.onSnapshot(col, { includeMetadataChanges: true }, (snap) => {
-      setStatus(!snap.metadata.fromCache, snap.metadata.fromCache ? "Çevrimdışı — değişiklikler sonra gönderilecek" : `Eşitlendi · ${code}`);
-      cb(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })));
-    }, (err) => setStatus(false, "Hata: " + err.code))
-  };
-}
-
-function demoStore(code) {
-  const key = "demo-" + code;
-  let data = JSON.parse(localStorage.getItem(key) || "[]");
-  let cb = () => {};
-  const save = () => { localStorage.setItem(key, JSON.stringify(data)); cb([...data]); };
-  return {
-    add: async (d) => { data.push({ ...d, id: crypto.randomUUID(), createdAt: Date.now() }); save(); },
-    toggle: async (it) => { const x = data.find((i) => i.id === it.id); x.done = !x.done; x.doneBy = x.done ? me : null; x.doneAt = Date.now(); save(); },
-    remove: async (it) => { data = data.filter((i) => i.id !== it.id); save(); },
-    clearDone: async () => { data = data.filter((i) => !i.done); save(); },
-    listen: (f) => { cb = f; setStatus(true, `Deneme modu · ${code}`); f([...data]); }
-  };
-}
-
-// ---------- Arayüz ----------
+// ---------- Ortak arayüz ----------
 function setStatus(ok, text) { $("dot").classList.toggle("on", ok); $("status").textContent = text; }
+function overlay(id) { for (const o of ["login", "verify", "setup"]) $(o).classList.toggle("hidden", o !== id); }
 
 const ms = (t) => (t?.toMillis ? t.toMillis() : t || 0);
 
@@ -214,9 +230,9 @@ function row(it) {
   li.addEventListener("click", (e) => {
     if (e.target.closest(".del")) return;
     navigator.vibrate?.(15);
-    store.toggle(it);
+    store?.toggle(it);
   });
-  li.querySelector(".del").addEventListener("click", () => store.remove(it));
+  li.querySelector(".del").addEventListener("click", () => store?.remove(it));
   return li;
 }
 
@@ -232,6 +248,7 @@ function render() {
 
 $("addForm").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (!store) return;
   const name = $("itemInput").value.trim();
   if (!name) return;
   if (items.some((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"))) {
@@ -243,64 +260,317 @@ $("addForm").addEventListener("submit", (e) => {
 });
 
 $("clearDone").addEventListener("click", () => {
-  if (confirm("Alınanlar listeden silinsin mi?")) store.clearDone();
+  if (confirm("Alınanlar listeden silinsin mi?")) store?.clearDone();
 });
 
-$("settingsBtn").addEventListener("click", () => {
-  openSetup();
-});
-
+// ---------- Ayarlar ----------
 function openSetup() {
-  $("nameInput").value = me; $("codeInput").value = family;
-  $("cfgInput").value = "";
-  $("cfgState").textContent = cfg ? "✅ girildi (değiştirmek için yeniden yapıştır)" : "(boş bırakırsan deneme modu)";
-  $("shareBtn").classList.toggle("hidden", !cfg || !family);
-  $("setup").classList.remove("hidden");
+  $("nameInput").value = me;
+  $("closeSetup").classList.toggle("hidden", !me);
+  $("accountBox").classList.toggle("hidden", DEMO || !user);
+  $("demoNote").classList.toggle("hidden", !DEMO);
+  $("inviteMsg").textContent = "";
+  if (user) {
+    $("accountInfo").textContent = `Giriş: ${user.email}`;
+    renderMembers();
+    renderListPick();
+  }
+  overlay("setup");
 }
 
-$("shareBtn").addEventListener("click", async () => {
-  const data = btoa(unescape(encodeURIComponent(JSON.stringify({ c: cfg, k: family }))));
-  const url = location.origin + location.pathname + "#davet=" + encodeURIComponent(data);
-  const text = "Market listemize katıl 🛒 Linki aç, adını yaz, sonra Ana Ekrana Ekle:";
-  if (navigator.share) { try { await navigator.share({ title: "Market Listesi", text, url }); } catch {} }
-  else { await navigator.clipboard.writeText(url); alert("Link kopyalandı, eşine gönder."); }
-});
+$("settingsBtn").addEventListener("click", openSetup);
+$("closeSetup").addEventListener("click", () => overlay(null));
 
-$("setupForm").addEventListener("submit", (e) => {
+$("nameForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  const newFamily = $("codeInput").value.trim().toLowerCase().replace(/[\/\s]+/g, "-");
   me = $("nameInput").value.trim();
+  if (!me) return;
   localStorage.setItem("name", me);
-  const pasted = $("cfgInput").value.trim();
-  if (pasted) {
-    const parsed = parseConfig(pasted);
-    if (!parsed) { alert("Firebase ayarları okunamadı. firebaseConfig bloğunun tamamını kopyaladığından emin ol."); return; }
-    localStorage.setItem("cfg", JSON.stringify(parsed));
-    localStorage.setItem("family", newFamily);
-    location.reload(); return;
-  }
-  if (newFamily !== family) {
-    localStorage.setItem("family", newFamily);
-    location.reload(); // yeni listeye bağlan
-    return;
-  }
-  $("setup").classList.add("hidden");
+  overlay(null);
+  if (DEMO && !store) startDemo();
 });
 
-async function start() {
-  $("demoBanner").classList.toggle("hidden", !DEMO);
-  if (!me || !family) { openSetup(); return; }
-  try {
-    store = DEMO ? demoStore(family) : await firebaseStore(family);
-    store.listen((list) => { items = list; render(); });
-  } catch (err) {
-    console.error(err);
-    setStatus(false, "Bağlantı kurulamadı: " + (err.code || err.message));
+// ---------- Deneme modu ----------
+function demoStore() {
+  const key = "demo-liste";
+  let data = JSON.parse(localStorage.getItem(key) || "[]");
+  const save = () => { localStorage.setItem(key, JSON.stringify(data)); items = [...data]; render(); };
+  items = [...data]; render();
+  setStatus(true, "Deneme modu");
+  return {
+    add: async (d) => { data.push({ ...d, id: crypto.randomUUID(), createdAt: Date.now() }); save(); },
+    toggle: async (it) => { const x = data.find((i) => i.id === it.id); x.done = !x.done; x.doneBy = x.done ? me : null; x.doneAt = Date.now(); save(); },
+    remove: async (it) => { data = data.filter((i) => i.id !== it.id); save(); },
+    clearDone: async () => { data = data.filter((i) => !i.done); save(); }
+  };
+}
+
+function startDemo() {
+  $("demoBanner").classList.remove("hidden");
+  if (!me) { setStatus(false, "Deneme modu"); openSetup(); return; }
+  store = demoStore();
+}
+
+// ---------- Firebase ----------
+const AUTH_ERR = {
+  "auth/invalid-credential": "E-posta ya da şifre yanlış.",
+  "auth/wrong-password": "E-posta ya da şifre yanlış.",
+  "auth/user-not-found": "Bu e-postayla hesap yok. Aşağıdan \"Hesap oluştur\"u seç.",
+  "auth/email-already-in-use": "Bu e-postayla zaten hesap var. Giriş yap (Google ile açtıysan Google ile gir).",
+  "auth/weak-password": "Şifre en az 6 karakter olmalı.",
+  "auth/invalid-email": "E-posta adresi geçersiz.",
+  "auth/missing-email": "Önce e-posta adresini yaz.",
+  "auth/network-request-failed": "İnternet bağlantısı yok.",
+  "auth/too-many-requests": "Çok fazla deneme yapıldı. Biraz sonra tekrar dene.",
+  "auth/unauthorized-domain": "Bu site Firebase'de izinli değil (Authentication → Settings → Authorized domains).",
+  "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "Firebase ayarları hatalı (apiKey).",
+  "auth/operation-not-allowed":"Bu giriş yöntemi Firebase'de açılmamış.",
+  "auth/account-exists-with-different-credential": "Bu e-posta başka bir yöntemle kayıtlı. O yöntemle giriş yap."
+};
+const SILENT = ["auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/user-cancelled"];
+function authMsg(e) { return SILENT.includes(e?.code) ? "" : (AUTH_ERR[e?.code] || "Bir sorun çıktı: " + (e?.code || e?.message)); }
+
+async function loadFirebase() {
+  const base = "https://www.gstatic.com/firebasejs/11.0.2/";
+  const [appM, A, fs] = await Promise.all([
+    import(base + "firebase-app.js"), import(base + "firebase-auth.js"), import(base + "firebase-firestore.js")
+  ]);
+  const app = appM.initializeApp(firebaseConfig);
+  const auth = A.getAuth(app);
+  auth.languageCode = "tr";
+  const db = fs.initializeFirestore(app, {
+    localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() })
+  });
+  return { A, auth, fs, db };
+}
+
+function stopListening() {
+  unsubs.forEach((u) => u());
+  unsubs = []; store = null; listData = null; items = []; render();
+}
+
+async function onUser(u) {
+  stopListening();
+  user = u;
+  if (!u) { setStatus(false, "Giriş yapılmadı"); overlay("login"); return; }
+  if (!u.emailVerified) {
+    setStatus(false, "E-posta doğrulanmadı");
+    $("verifyEmail").textContent = u.email; $("verifyErr").textContent = "";
+    overlay("verify"); return;
   }
+  if (!me) {
+    me = (u.displayName || u.email.split("@")[0]).split(" ")[0].slice(0, 20);
+    localStorage.setItem("name", me);
+  }
+  overlay(null);
+  try { await openList(); }
+  catch (err) { console.error(err); setStatus(false, "Liste açılamadı: " + (err.code || err.message)); }
+}
+
+// Kullanıcının üyesi olduğu listeyi bul; hiç yoksa yeni liste aç.
+async function openList() {
+  const { fs, db } = fb;
+  setStatus(false, "Liste açılıyor…");
+  const q = fs.query(fs.collection(db, "lists"), fs.where("members", "array-contains", user.email));
+  const snap = await fs.getDocs(q);
+  myLists = snap.docs.map((d) => ({ id: d.id, ownerEmail: d.data().ownerEmail, owner: d.data().owner }));
+
+  let chosen = myLists.find((l) => l.id === listId)
+    || myLists.find((l) => l.owner !== user.uid) // eşinin listesine davet edildiysen onu aç
+    || myLists[0];
+  if (!chosen) {
+    const ref = fs.doc(fs.collection(db, "lists"));
+    await fs.setDoc(ref, { owner: user.uid, ownerEmail: user.email, members: [user.email], createdAt: fs.serverTimestamp() });
+    chosen = { id: ref.id, ownerEmail: user.email, owner: user.uid };
+    myLists.push(chosen);
+  }
+  listId = chosen.id;
+  localStorage.setItem("listId", listId);
+
+  const listRef = fs.doc(db, "lists", listId);
+  const col = fs.collection(listRef, "items");
+
+  unsubs.push(fs.onSnapshot(listRef, (s) => {
+    listData = s.data() || null;
+    if (!$("setup").classList.contains("hidden")) renderMembers();
+  }, (err) => {
+    if (err.code === "permission-denied") { // listeden çıkarıldın
+      localStorage.removeItem("listId"); listId = "";
+      setStatus(false, "Bu listeye erişimin kaldırıldı");
+      onUser(user);
+    }
+  }));
+
+  unsubs.push(fs.onSnapshot(col, { includeMetadataChanges: true }, (snap) => {
+    setStatus(!snap.metadata.fromCache, snap.metadata.fromCache ? "Çevrimdışı · değişiklikler sonra gönderilecek" : "Eşitlendi");
+    items = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+    render();
+  }, (err) => setStatus(false, "Hata: " + err.code)));
+
+  store = {
+    add: (d) => fs.addDoc(col, { ...d, createdAt: fs.serverTimestamp() }),
+    toggle: (it) => fs.updateDoc(fs.doc(col, it.id), { done: !it.done, doneBy: !it.done ? me : null, doneAt: fs.serverTimestamp() }),
+    remove: (it) => fs.deleteDoc(fs.doc(col, it.id)),
+    clearDone: async () => {
+      const b = fs.writeBatch(db);
+      items.filter((i) => i.done).forEach((i) => b.delete(fs.doc(col, i.id)));
+      await b.commit();
+    }
+  };
+}
+
+function renderMembers() {
+  const ul = $("members");
+  if (!listData) { ul.replaceChildren(); return; }
+  ul.replaceChildren(...listData.members.map((m) => {
+    const li = document.createElement("li");
+    const span = document.createElement("span");
+    span.textContent = m + (m === listData.ownerEmail ? " (listenin sahibi)" : "") + (m === user.email ? " · sen" : "");
+    li.append(span);
+    if (m !== listData.ownerEmail) {
+      const x = document.createElement("button");
+      x.className = "del"; x.textContent = "✕"; x.setAttribute("aria-label", "Listeden çıkar");
+      x.addEventListener("click", async () => {
+        if (!confirm(`${m} listeden çıkarılsın mı?`)) return;
+        try { await fb.fs.updateDoc(fb.fs.doc(fb.db, "lists", listId), { members: fb.fs.arrayRemove(m) }); }
+        catch (err) { $("inviteMsg").textContent = "Çıkarılamadı: " + err.code; }
+      });
+      li.append(x);
+    }
+    return li;
+  }));
+}
+
+function renderListPick() {
+  const show = myLists.length > 1;
+  $("listPick").classList.toggle("hidden", !show);
+  if (!show) return;
+  $("listSelect").replaceChildren(...myLists.map((l) => {
+    const o = document.createElement("option");
+    o.value = l.id;
+    o.textContent = l.owner === user.uid ? "Kendi listem" : `${l.ownerEmail} listesi`;
+    o.selected = l.id === listId;
+    return o;
+  }));
+}
+
+$("listSelect").addEventListener("change", async () => {
+  listId = $("listSelect").value;
+  localStorage.setItem("listId", listId);
+  overlay(null);
+  stopListening();
+  try { await openList(); } catch (err) { setStatus(false, "Liste açılamadı: " + err.code); }
+});
+
+$("inviteForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("inviteEmail").value.trim().toLowerCase();
+  const msg = $("inviteMsg");
+  msg.className = "err";
+  if (!email) return;
+  if (listData?.members.includes(email)) { msg.textContent = "Bu adres zaten listede."; return; }
+  try {
+    await fb.fs.updateDoc(fb.fs.doc(fb.db, "lists", listId), { members: fb.fs.arrayUnion(email) });
+    $("inviteEmail").value = "";
+    msg.className = "err ok";
+    msg.textContent = `${email} eklendi. Şimdi "Eşime haber ver" ile linki gönder.`;
+  } catch (err) { msg.textContent = "Eklenemedi: " + err.code; }
+});
+
+$("shareBtn").addEventListener("click", async () => {
+  const url = location.origin + location.pathname;
+  const text = "Market listemize seni ekledim 🛒 Linki aç, eklediğim e-posta adresinle (Google ya da e-posta) giriş yap, sonra Ana Ekrana Ekle:";
+  if (navigator.share) { try { await navigator.share({ title: "Market Listesi", text, url }); } catch {} }
+  else { await navigator.clipboard.writeText(text + " " + url); alert("Mesaj kopyalandı, eşine gönder."); }
+});
+
+async function logout() {
+  stopListening();
+  localStorage.removeItem("listId"); localStorage.removeItem("name");
+  listId = ""; me = ""; myLists = [];
+  await fb.A.signOut(fb.auth);
+}
+$("logoutBtn").addEventListener("click", () => { if (confirm("Çıkış yapılsın mı?")) logout(); });
+$("verifyLogout").addEventListener("click", logout);
+
+// Giriş ekranı
+let registering = false;
+$("modeBtn").addEventListener("click", () => {
+  registering = !registering;
+  $("emailSubmit").textContent = registering ? "Hesap oluştur" : "Giriş yap";
+  $("modeBtn").textContent = registering ? "Hesabın var mı? Giriş yap" : "Hesabın yok mu? Hesap oluştur";
+  $("passInput").autocomplete = registering ? "new-password" : "current-password";
+  $("loginErr").textContent = "";
+});
+
+$("googleBtn").addEventListener("click", async () => {
+  const { A, auth } = fb;
+  $("loginErr").textContent = "";
+  const p = new A.GoogleAuthProvider();
+  p.setCustomParameters({ prompt: "select_account" });
+  try { await A.signInWithPopup(auth, p); }
+  catch (e) {
+    if (["auth/popup-blocked", "auth/operation-not-supported-in-this-environment"].includes(e.code)) {
+      return A.signInWithRedirect(auth, p);
+    }
+    $("loginErr").textContent = authMsg(e);
+  }
+});
+
+$("emailForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { A, auth } = fb;
+  const email = $("emailInput").value.trim(), pass = $("passInput").value;
+  const btn = $("emailSubmit");
+  $("loginErr").textContent = ""; btn.disabled = true;
+  try {
+    if (registering) {
+      const cred = await A.createUserWithEmailAndPassword(auth, email, pass);
+      await A.sendEmailVerification(cred.user);
+    } else {
+      await A.signInWithEmailAndPassword(auth, email, pass);
+    }
+  } catch (err) { $("loginErr").textContent = authMsg(err); }
+  btn.disabled = false;
+});
+
+$("forgotBtn").addEventListener("click", async () => {
+  const email = $("emailInput").value.trim();
+  const out = $("loginErr");
+  if (!email) { out.className = "err"; out.textContent = "Önce e-posta adresini yaz."; $("emailInput").focus(); return; }
+  try {
+    await fb.A.sendPasswordResetEmail(fb.auth, email);
+    out.className = "err ok"; out.textContent = "Şifre yenileme linki e-postana gönderildi.";
+  } catch (err) { out.className = "err"; out.textContent = authMsg(err); }
+});
+
+$("verifiedBtn").addEventListener("click", async () => {
+  const u = fb.auth.currentUser;
+  if (!u) return;
+  try {
+    await u.reload();
+    if (!u.emailVerified) { $("verifyErr").textContent = "Henüz doğrulanmamış görünüyor. E-postadaki linke dokunduğundan emin ol."; return; }
+    await u.getIdToken(true); // kurallar doğrulanmış e-postayı görsün
+    onUser(u);
+  } catch (err) { $("verifyErr").textContent = authMsg(err); }
+});
+
+$("resendBtn").addEventListener("click", async () => {
+  try {
+    await fb.A.sendEmailVerification(fb.auth.currentUser);
+    $("verifyErr").className = "err ok"; $("verifyErr").textContent = "Link tekrar gönderildi.";
+  } catch (err) { $("verifyErr").className = "err"; $("verifyErr").textContent = authMsg(err); }
+});
+
+async function startFirebase() {
+  try { fb = await loadFirebase(); }
+  catch (err) { console.error(err); setStatus(false, "Bağlantı kurulamadı: " + (err.code || err.message)); return; }
+  fb.A.getRedirectResult(fb.auth).catch((e) => { $("loginErr").textContent = authMsg(e); });
+  fb.A.onAuthStateChanged(fb.auth, onUser);
 }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-start();
+if (DEMO) startDemo(); else startFirebase();
 </script>
 </body>
 </html>
