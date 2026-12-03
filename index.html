@@ -41,7 +41,7 @@
   form.add select.unit { width: auto; flex: none; padding: 13px 4px 13px 8px; }
   @media (max-width: 380px) {
     form.add { gap: 6px; }
-    form.add input.qty { width: 54px; }
+    form.add input.qty { width: 60px; font-size: 15px; }
     form.add select.unit { padding: 13px 2px 13px 6px; font-size: 16px; }
     .btn { padding: 0 14px; }
   }
@@ -118,6 +118,23 @@
   .card .install-also { margin: 0 0 14px; }
   .steps { margin: 0 0 4px; padding-left: 22px; font-size: 15px; line-height: 1.5; list-style: decimal; }
   .steps li { display: list-item; background: none; border: 0; border-radius: 0; padding: 0; margin: 0 0 10px; user-select: text; }
+  /* Market sekmeleri */
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; background: var(--card); border: 1px solid var(--line); color: var(--text); padding: 8px 14px;
+    border-radius: 999px; font-size: 15px; white-space: nowrap; }
+  .chip .n { color: var(--muted); font-size: 13px; margin-left: 4px; }
+  .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+  .chip.on .n { color: #dcfce7; }
+  .chip.add { color: var(--green); border-style: dashed; background: transparent; }
+  #todo li.grp { background: none; border: 0; padding: 0; margin: 16px 4px 8px; color: var(--muted); font-size: 13px;
+    text-transform: uppercase; letter-spacing: .04em; justify-content: space-between; cursor: pointer; }
+  #todo li.grp:first-child { margin-top: 4px; }
+  #todo li.grp b { color: var(--text); font-weight: 600; }
+  .hint { font-size: 12px; color: var(--muted); margin: -2px 4px 8px; }
+  li { -webkit-touch-callout: none; }
+  .sheet .btn { text-align: left; }
+  .sheet .btn.on { border-color: var(--green); color: var(--green); }
   .hidden { display: none !important; }
   .banner { background: #fef3c7; color: #92400e; font-size: 13px; padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; }
 </style>
@@ -133,6 +150,8 @@
     <button class="ghost" id="settingsBtn" aria-label="Ayarlar">⚙️</button>
   </header>
 
+  <div id="marketBar" class="chips" role="tablist" aria-label="Marketler"></div>
+
   <form class="add" id="addForm" autocomplete="off">
     <input id="itemInput" placeholder="Ne alınacak?" enterkeyhint="next" maxlength="80">
     <input id="qtyInput" class="qty" placeholder="Miktar" inputmode="decimal" enterkeyhint="done" maxlength="6" aria-label="Miktar">
@@ -141,8 +160,18 @@
     <ul id="sugg" class="hidden" role="listbox"></ul>
   </form>
 
+  <div id="moveHint" class="hint hidden">İpucu: ürünü başka markete taşımak için üstüne basılı tut.</div>
   <ul id="todo"></ul>
-  <div id="empty" class="empty hidden"><div>🧺</div>Liste boş. Yukarıdan ekleyin.</div>
+  <div id="empty" class="empty hidden"><div>🧺</div><span id="emptyText">Liste boş. Yukarıdan ekleyin.</span></div>
+
+  <!-- Seçim penceresi (ürünü taşı, marketi düzenle) -->
+  <div id="sheet" class="overlay hidden">
+    <div class="card sheet">
+      <div class="cardhead"><h2 id="sheetTitle"></h2><button class="ghost" type="button" id="sheetClose" aria-label="Kapat">✕</button></div>
+      <p id="sheetText"></p>
+      <div id="sheetOpts"></div>
+    </div>
+  </div>
 
   <div id="doneHeader" class="section hidden">
     <span>Alınanlar (<span id="doneCount">0</span>)</span>
@@ -313,8 +342,20 @@ function row(it) {
     const v = prompt(`${it.name}: miktar (ör. 3 kg, 2 adet, 1 demet)`, qtyText(it.qty || ""));
     if (v !== null && v.trim()) store?.setQty(it, v.trim().slice(0, 16)); // miktar boş bırakılamaz
   });
+  // Basılı tutunca (ya da sağ tık): başka markete taşı
+  let timer = 0, fired = false, x0 = 0, y0 = 0;
+  const openMove = () => { if (fired) return; fired = true; clearTimeout(timer); navigator.vibrate?.(30); moveItem(it); };
+  li.addEventListener("pointerdown", (e) => {
+    fired = false;
+    if (e.button !== 0 || e.target.closest(".del, .pill")) return;
+    x0 = e.clientX; y0 = e.clientY;
+    timer = setTimeout(openMove, 550);
+  });
+  li.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 12) clearTimeout(timer); });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) li.addEventListener(ev, () => clearTimeout(timer));
+  li.addEventListener("contextmenu", (e) => { e.preventDefault(); openMove(); });
   li.addEventListener("click", (e) => {
-    if (e.target.closest(".del, .pill")) return;
+    if (fired || e.target.closest(".del, .pill")) return;
     navigator.vibrate?.(15);
     store?.toggle(it);
   });
@@ -322,12 +363,127 @@ function row(it) {
   return li;
 }
 
+// ---------- Marketler ----------
+// Liste ortak: marketler listenin kendisinde ({id, name}), ürün hangi markette ise "market" alanında o id.
+let markets = [];
+let curMarket = localStorage.getItem("market") || ""; // "" = Tümü
+const marketOf = (it) => (markets.some((m) => m.id === it.market) ? it.market : "");
+
+function renderMarkets() {
+  // Seçili market silindiyse Tümü'ne dön (liste henüz yüklenmediyse bekle)
+  if (curMarket && (listData || DEMO) && !markets.some((m) => m.id === curMarket)) curMarket = "";
+  const count = (id) => items.filter((i) => !i.done && (id === null || marketOf(i) === id)).length;
+  const chip = (label, id, n) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip" + (curMarket === id ? " on" : "");
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", curMarket === id);
+    b.textContent = label;
+    if (n) { const s = document.createElement("span"); s.className = "n"; s.textContent = n; b.append(s); }
+    b.addEventListener("click", () => {
+      if (id && curMarket === id) return editMarket(id); // seçili markete tekrar dokun: düzenle
+      selectMarket(id);
+    });
+    return b;
+  };
+  const add = document.createElement("button");
+  add.type = "button"; add.className = "chip add"; add.textContent = "+ Market";
+  add.addEventListener("click", newMarket);
+  $("marketBar").replaceChildren(chip("Tümü", "", count(null)), ...markets.map((m) => chip(m.name, m.id, count(m.id))), add);
+  $("marketBar").querySelector(".chip.on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function selectMarket(id) {
+  curMarket = id;
+  localStorage.setItem("market", id);
+  render();
+}
+
+function newMarket() {
+  if (!store) return;
+  const name = prompt("Market adı (ör. BİM, Migros, Manav, Pazar):")?.trim().slice(0, 24);
+  if (!name) return;
+  const old = markets.find((m) => low(m.name) === low(name));
+  if (old) return selectMarket(old.id);
+  const m = { id: crypto.randomUUID().slice(0, 8), name };
+  markets = [...markets, m];
+  curMarket = m.id; localStorage.setItem("market", m.id);
+  store.setMarkets(markets);
+  render();
+}
+
+function editMarket(id) {
+  const m = markets.find((x) => x.id === id);
+  sheet(m.name, "", [
+    { label: "✏️ Adını değiştir", run: () => {
+      const name = prompt("Yeni ad:", m.name)?.trim().slice(0, 24);
+      if (name) store.setMarkets(markets = markets.map((x) => (x.id === id ? { ...x, name } : x)));
+      render();
+    } },
+    { label: "🗑️ Marketi sil", danger: true, run: () => {
+      const n = items.filter((i) => marketOf(i) === id).length;
+      if (!confirm(`"${m.name}" silinsin mi?` + (n ? ` İçindeki ${n} ürün silinmez, "Market seçilmedi" altına geçer.` : ""))) return;
+      store.setMarkets(markets = markets.filter((x) => x.id !== id));
+      selectMarket("");
+    } },
+  ]);
+}
+
+function moveItem(it) {
+  localStorage.setItem("moveHintSeen", "1");
+  if (!markets.length) {
+    return sheet(it.name, "Önce bir market ekle, sonra ürünü oraya taşıyabilirsin.", [{ label: "+ Market ekle", run: newMarket }]);
+  }
+  const cur = marketOf(it);
+  sheet(it.name, "Hangi markete taşınsın?", [
+    ...markets.map((m) => ({ label: m.name, on: cur === m.id, run: () => store.setMarket(it, m.id) })),
+    { label: "Market seçilmedi", on: cur === "", run: () => store.setMarket(it, "") },
+  ]);
+}
+
+// Basit seçim penceresi
+function sheet(title, text, opts) {
+  $("sheetTitle").textContent = title;
+  $("sheetText").textContent = text;
+  $("sheetText").classList.toggle("hidden", !text);
+  $("sheetOpts").replaceChildren(...opts.map((o) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn plain" + (o.on ? " on" : "");
+    b.textContent = (o.on ? "✓ " : "") + o.label;
+    if (o.danger) b.style.color = "var(--danger)";
+    b.addEventListener("click", () => { $("sheet").classList.add("hidden"); o.run(); });
+    return b;
+  }));
+  $("sheet").classList.remove("hidden");
+}
+$("sheetClose").addEventListener("click", () => $("sheet").classList.add("hidden"));
+$("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") $("sheet").classList.add("hidden"); });
+
 function render() {
-  const todo = items.filter((i) => !i.done).sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
-  const done = items.filter((i) => i.done).sort((a, b) => ms(b.doneAt) - ms(a.doneAt));
-  $("todo").replaceChildren(...todo.map(row));
+  renderMarkets();
+  const inView = (i) => !curMarket || marketOf(i) === curMarket;
+  const todo = items.filter((i) => !i.done && inView(i)).sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
+  const done = items.filter((i) => i.done && inView(i)).sort((a, b) => ms(b.doneAt) - ms(a.doneAt));
+  if (!curMarket && markets.length) {
+    // Tümü: her market kendi başlığı altında
+    const rows = [];
+    for (const g of [...markets, { id: "", name: "Market seçilmedi" }]) {
+      const list = todo.filter((i) => marketOf(i) === g.id);
+      if (!list.length) continue;
+      const h = document.createElement("li");
+      h.className = "grp";
+      h.innerHTML = `<span><b></b> · ${list.length}</span>${g.id ? "<span>aç ›</span>" : ""}`;
+      h.querySelector("b").textContent = g.name;
+      if (g.id) h.addEventListener("click", () => selectMarket(g.id));
+      rows.push(h, ...list.map(row));
+    }
+    $("todo").replaceChildren(...rows);
+  } else {
+    $("todo").replaceChildren(...todo.map(row));
+  }
   $("done").replaceChildren(...done.map(row));
   $("empty").classList.toggle("hidden", todo.length > 0);
+  $("emptyText").textContent = curMarket ? "Bu markette alınacak bir şey yok. Yukarıdan ekleyin." : "Liste boş. Yukarıdan ekleyin.";
+  $("moveHint").classList.toggle("hidden", !markets.length || !todo.length || localStorage.getItem("moveHintSeen") === "1");
   $("doneHeader").classList.toggle("hidden", done.length === 0);
   $("doneCount").textContent = done.length;
 }
@@ -486,14 +642,16 @@ $("addForm").addEventListener("submit", (e) => {
   if (!num) { askQty(); return; } // miktar zorunlu
   // Sadece sayı yazıldıysa seçili birimi ekle ("3" + kg → "3 kg"); "yarım kilo" gibi yazıldıysa olduğu gibi
   const qty = /^\d+([.,]\d+)?$/.test(num) ? `${num} ${$("unitInput").value}` : num;
-  const same = items.find((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"));
+  // Aynı ürün bu markette (Tümü'ndeyken herhangi bir markette) zaten varsa sadece miktarı güncelle
+  const same = items.find((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr")
+    && (!curMarket || marketOf(i) === curMarket));
   if (same) {
     if (qty === same.qty) { $("itemInput").select(); return; } // zaten listede
     store.setQty(same, qty); // zaten listede: sadece adedi güncelle
   } else {
-    store.add({ name, qty, done: false, addedBy: me });
+    store.add({ name, qty, done: false, addedBy: me, market: curMarket });
   }
-  $("itemInput").value = ""; $("qtyInput").value = "";
+  $("itemInput").value = ""; $("qtyInput").value = ""; hideSugg();
   unitTouched = false; $("unitInput").value = "adet";
   $("itemInput").focus();
 });
@@ -515,7 +673,9 @@ function askQty() {
 function qtyText(q) { return /^\d+([.,]\d+)?$/.test(q) ? `${q} adet` : q; }
 
 $("clearDone").addEventListener("click", () => {
-  if (confirm("Alınanlar listeden silinsin mi?")) store?.clearDone();
+  // Bir market seçiliyse sadece onun alınanları silinir
+  const pick = (i) => i.done && (!curMarket || marketOf(i) === curMarket);
+  if (confirm("Alınanlar listeden silinsin mi?")) store?.clearDone(pick);
 });
 
 // ---------- Ayarlar ----------
@@ -549,7 +709,9 @@ $("nameForm").addEventListener("submit", (e) => {
 function demoStore() {
   const key = "demo-liste";
   let data = JSON.parse(localStorage.getItem(key) || "[]");
+  const mkey = "demo-marketler";
   const save = () => { localStorage.setItem(key, JSON.stringify(data)); items = [...data]; render(); };
+  markets = JSON.parse(localStorage.getItem(mkey) || "[]");
   items = [...data]; render();
   setStatus(true, "Deneme modu");
   return {
@@ -557,7 +719,9 @@ function demoStore() {
     toggle: async (it) => { const x = data.find((i) => i.id === it.id); x.done = !x.done; x.doneBy = x.done ? me : null; x.doneAt = Date.now(); save(); },
     setQty: async (it, qty) => { data.find((i) => i.id === it.id).qty = qty; save(); },
     remove: async (it) => { data = data.filter((i) => i.id !== it.id); save(); },
-    clearDone: async () => { data = data.filter((i) => !i.done); save(); }
+    clearDone: async (pick) => { data = data.filter((i) => !pick(i)); save(); },
+    setMarket: async (it, market) => { data.find((i) => i.id === it.id).market = market; save(); },
+    setMarkets: async (list) => { localStorage.setItem(mkey, JSON.stringify(list)); }
   };
 }
 
@@ -602,7 +766,7 @@ async function loadFirebase() {
 
 function stopListening() {
   unsubs.forEach((u) => u());
-  unsubs = []; store = null; listData = null; items = []; render();
+  unsubs = []; store = null; listData = null; items = []; markets = []; render();
 }
 
 async function onUser(u) {
@@ -648,6 +812,8 @@ async function openList() {
 
   unsubs.push(fs.onSnapshot(listRef, (s) => {
     listData = s.data() || null;
+    markets = listData?.markets || [];
+    render();
     if (!$("setup").classList.contains("hidden")) renderMembers();
   }, (err) => {
     if (err.code === "permission-denied") { // listeden çıkarıldın
@@ -668,9 +834,11 @@ async function openList() {
     toggle: (it) => fs.updateDoc(fs.doc(col, it.id), { done: !it.done, doneBy: !it.done ? me : null, doneAt: fs.serverTimestamp() }),
     setQty: (it, qty) => fs.updateDoc(fs.doc(col, it.id), { qty }),
     remove: (it) => fs.deleteDoc(fs.doc(col, it.id)),
-    clearDone: async () => {
+    setMarket: (it, market) => fs.updateDoc(fs.doc(col, it.id), { market }),
+    setMarkets: (list) => fs.updateDoc(listRef, { markets: list }),
+    clearDone: async (pick) => {
       const b = fs.writeBatch(db);
-      items.filter((i) => i.done).forEach((i) => b.delete(fs.doc(col, i.id)));
+      items.filter(pick).forEach((i) => b.delete(fs.doc(col, i.id)));
       await b.commit();
     }
   };
