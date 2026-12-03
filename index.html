@@ -52,17 +52,13 @@
   li.done .check { background: var(--green); border-color: var(--green); }
   .ico { flex: none; font-size: 26px; width: 32px; text-align: center; line-height: 1; }
   li.done .ico { filter: grayscale(1); }
-  .quickbtn { width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--line);
-    padding: 11px 14px; font-size: 15px; font-weight: 600; text-align: left; display: flex; justify-content: space-between; margin-bottom: 10px; }
-  .quick { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px 12px; margin-bottom: 12px; }
-  .quick h3 { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 12px 2px 8px; font-weight: 600; }
-  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
-  .chip { background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 12px;
-    padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; line-height: 1.2; position: relative; }
-  .chip span { font-size: 30px; line-height: 1; }
-  .chip:active { transform: scale(.95); }
-  .chip.on { border-color: var(--green); background: color-mix(in srgb, var(--green) 14%, var(--card)); }
-  .chip.on::after { content: "✓"; position: absolute; top: 3px; right: 6px; color: var(--green); font-weight: 700; font-size: 13px; }
+  #sugg { position: absolute; left: 0; right: 0; top: calc(100% - 4px); background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); overflow: hidden; z-index: 5; }
+  #sugg li { border: 0; border-radius: 0; margin: 0; padding: 11px 14px; gap: 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 16px; }
+  #sugg li:last-child { border-bottom: 0; }
+  #sugg li.sel, #sugg li:active { background: var(--bg); }
+  #sugg .ico { font-size: 24px; width: 28px; }
+  #sugg .tag { margin-left: auto; font-size: 12px; color: var(--green); }
   .body { flex: 1; min-width: 0; }
   .name { font-size: 17px; word-wrap: break-word; }
   .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -119,9 +115,8 @@
     <input id="itemInput" placeholder="Ne alınacak?" enterkeyhint="next" maxlength="80">
     <input id="qtyInput" class="qty" placeholder="Adet" enterkeyhint="done" maxlength="10" aria-label="Adet">
     <button class="btn" type="submit" aria-label="Ekle">+</button>
+    <ul id="sugg" class="hidden" role="listbox"></ul>
   </form>
-  <button type="button" id="quickBtn" class="quickbtn">🧺 Hazır listeden ekle <span id="quickArrow">▾</span></button>
-  <div id="quick" class="quick hidden"></div>
 
   <ul id="todo"></ul>
   <div id="empty" class="empty hidden"><div>🧺</div>Liste boş. Yukarıdan ekleyin.</div>
@@ -280,7 +275,6 @@ function render() {
   $("empty").classList.toggle("hidden", todo.length > 0);
   $("doneHeader").classList.toggle("hidden", done.length === 0);
   $("doneCount").textContent = done.length;
-  if (!$("quick").classList.contains("hidden")) renderQuick();
 }
 
 // ---------- Hazır malzemeler ve görseller ----------
@@ -326,37 +320,61 @@ function iconFor(name) {
 
 const onList = (name) => items.some((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"));
 
-function renderQuick() {
-  $("quick").replaceChildren(...CATALOG.flatMap(([cat, list]) => {
-    const h = document.createElement("h3"); h.textContent = cat;
-    const grid = document.createElement("div"); grid.className = "chips";
-    grid.append(...list.map(([name, emoji]) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "chip" + (onList(name) ? " on" : "");
-      b.innerHTML = `<span aria-hidden="true">${emoji}</span>`;
-      b.append(name);
-      b.addEventListener("click", () => { // adı kutuya yaz, adet sor
-        navigator.vibrate?.(15);
-        $("itemInput").value = name;
-        $("qtyInput").value = "";
-        setQuick(false); // paneli kapat, liste görünsün
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        askQty();
-      });
-      return b;
-    }));
-    return [h, grid];
-  }));
-}
+// ---------- Yazarken öneri ----------
+const low = (s) => s.toLocaleLowerCase("tr");
+const cap = (s) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
+const SUGGEST = [...new Set([
+  ...CATALOG.flatMap(([, list]) => list.map(([n]) => n)),
+  ...Object.keys(EXTRA_ICONS).filter((k) => k.length > 2).map(cap)
+])];
+let suggList = [], suggSel = -1;
 
-function setQuick(open) {
-  $("quick").classList.toggle("hidden", !open);
-  $("quickArrow").textContent = open ? "▴" : "▾";
-  localStorage.setItem("quickOpen", open ? "1" : "");
-  if (open) renderQuick();
+function suggest() {
+  const q = low($("itemInput").value.trim());
+  if (!q) return hideSugg();
+  // Daha önce yazılan ürünler + hazır liste; başı eşleşenler önce
+  const used = [...new Set(items.map((i) => i.name))];
+  const pool = [...new Set([...used, ...SUGGEST])];
+  const starts = [], inside = [];
+  for (const n of pool) {
+    const l = low(n);
+    if (l === q) starts.unshift(n); // tam eşleşme en üstte
+    else if (l.startsWith(q) || l.split(" ").some((w) => w.startsWith(q))) starts.push(n);
+    else if (q.length >= 3 && l.includes(q)) inside.push(n);
+  }
+  suggList = [...starts, ...inside].slice(0, 6);
+  suggSel = -1;
+  if (!suggList.length) return hideSugg();
+  $("sugg").replaceChildren(...suggList.map((n, i) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.innerHTML = `<span class="ico" aria-hidden="true">${iconFor(n)}</span><span class="n"></span>`;
+    li.querySelector(".n").textContent = n;
+    if (onList(n)) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "listede ✓"; li.append(t); }
+    li.addEventListener("pointerdown", (e) => { e.preventDefault(); pickSugg(i); }); // klavye kapanmasın
+    return li;
+  }));
+  $("sugg").classList.remove("hidden");
 }
-$("quickBtn").addEventListener("click", () => setQuick($("quick").classList.contains("hidden")));
-setQuick(!!localStorage.getItem("quickOpen"));
+function hideSugg() { $("sugg").classList.add("hidden"); suggList = []; suggSel = -1; }
+function pickSugg(i) {
+  navigator.vibrate?.(15);
+  $("itemInput").value = suggList[i];
+  hideSugg();
+  askQty();
+}
+$("itemInput").addEventListener("input", suggest);
+$("itemInput").addEventListener("blur", () => setTimeout(hideSugg, 150));
+$("itemInput").addEventListener("keydown", (e) => {
+  if ($("sugg").classList.contains("hidden")) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    suggSel = (suggSel + (e.key === "ArrowDown" ? 1 : -1) + suggList.length) % suggList.length;
+    [...$("sugg").children].forEach((li, i) => li.classList.toggle("sel", i === suggSel));
+  } else if (e.key === "Enter" && suggSel >= 0) {
+    e.preventDefault(); e.stopImmediatePropagation(); pickSugg(suggSel);
+  } else if (e.key === "Escape") hideSugg();
+});
 
 $("addForm").addEventListener("submit", (e) => {
   e.preventDefault();
