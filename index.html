@@ -50,14 +50,17 @@
   .check { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line);
     display: grid; place-items: center; color: #fff; font-size: 15px; }
   li.done .check { background: var(--green); border-color: var(--green); }
-  .ico { flex: none; font-size: 26px; width: 32px; text-align: center; line-height: 1; }
-  li.done .ico { filter: grayscale(1); }
+  .ico { flex: none; width: 36px; height: 36px; display: grid; place-items: center; }
+  .ico svg { width: 100%; height: 100%; display: block; }
+  .ico .harf { width: 30px; height: 30px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 15px; display: grid; place-items: center; }
+  li.done .ico { filter: grayscale(1); opacity: .6; }
   #sugg { position: absolute; left: 0; right: 0; top: calc(100% - 4px); background: var(--card); border: 1px solid var(--line);
     border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); overflow: hidden; z-index: 5; }
   #sugg li { border: 0; border-radius: 0; margin: 0; padding: 11px 14px; gap: 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 16px; }
   #sugg li:last-child { border-bottom: 0; }
   #sugg li.sel, #sugg li:active { background: var(--bg); }
-  #sugg .ico { font-size: 24px; width: 28px; }
+  #sugg .ico { width: 30px; height: 30px; }
+  #sugg .ico .harf { width: 26px; height: 26px; font-size: 13px; }
   #sugg .tag { margin-left: auto; font-size: 12px; color: var(--green); }
   .body { flex: 1; min-width: 0; }
   .name { font-size: 17px; word-wrap: break-word; }
@@ -224,6 +227,7 @@
   </div>
 </div>
 
+<script src="ikonlar.js"></script>
 <script type="module">
 // ============================================================
 // FIREBASE AYARLARI: Firebase konsolundaki firebaseConfig bloğu
@@ -295,44 +299,27 @@ function render() {
 }
 
 // ---------- Hazır malzemeler ve görseller ----------
-const CATALOG = [
-  ["Kahvaltı", [["Ekmek", "🍞"], ["Süt", "🥛"], ["Yumurta", "🥚"], ["Peynir", "🧀"], ["Zeytin", "🫒"], ["Tereyağı", "🧈"],
-    ["Bal", "🍯"], ["Reçel", "🍓"], ["Yoğurt", "🥣"], ["Çay", "🍵"], ["Kahve", "☕"], ["Sucuk", "🌭"]]],
-  ["Meyve & Sebze", [["Domates", "🍅"], ["Salatalık", "🥒"], ["Patates", "🥔"], ["Soğan", "🧅"], ["Sarımsak", "🧄"], ["Biber", "🫑"],
-    ["Limon", "🍋"], ["Maydanoz", "🌿"], ["Marul", "🥬"], ["Havuç", "🥕"], ["Elma", "🍎"], ["Muz", "🍌"], ["Portakal", "🍊"], ["Üzüm", "🍇"]]],
-  ["Et & Tavuk", [["Tavuk", "🍗"], ["Kıyma", "🥩"], ["Kuşbaşı", "🥩"], ["Balık", "🐟"]]],
-  ["Temel gıda", [["Pirinç", "🍚"], ["Makarna", "🍝"], ["Un", "🌾"], ["Şeker", "🍬"], ["Tuz", "🧂"], ["Ayçiçek yağı", "🌻"],
-    ["Zeytinyağı", "🫒"], ["Mercimek", "🫘"], ["Nohut", "🫘"], ["Bulgur", "🌾"], ["Salça", "🥫"], ["Su", "💧"]]],
-  ["Atıştırmalık & İçecek", [["Bisküvi", "🍪"], ["Çikolata", "🍫"], ["Cips", "🍟"], ["Kuruyemiş", "🥜"], ["Meyve suyu", "🧃"],
-    ["Ayran", "🥛"], ["Maden suyu", "🥤"], ["Dondurma", "🍦"]]],
-  ["Temizlik", [["Çamaşır deterjanı", "🧺"], ["Bulaşık deterjanı", "🧽"], ["Tuvalet kağıdı", "🧻"], ["Peçete", "🧻"],
-    ["Sabun", "🧼"], ["Şampuan", "🧴"], ["Diş macunu", "🪥"], ["Çöp poşeti", "🗑️"]]]
-];
-// Kendi yazılan ürünler için ek anahtar kelimeler
-const EXTRA_ICONS = {
-  "kaşar": "🧀", "lor": "🧀", "simit": "🥯", "poğaça": "🥐", "açma": "🥐", "kruvasan": "🥐", "pide": "🍞", "lavaş": "🍞",
-  "dana": "🥩", "kuzu": "🥩", "et": "🥩", "köfte": "🥩", "biftek": "🥩", "sosis": "🌭", "salam": "🌭", "pastırma": "🥩", "hindi": "🍗",
-  "mantar": "🍄", "patlıcan": "🍆", "kabak": "🥒", "brokoli": "🥦", "mısır": "🌽", "ıspanak": "🥬", "lahana": "🥬", "turp": "🥕",
-  "karpuz": "🍉", "kavun": "🍈", "çilek": "🍓", "kiraz": "🍒", "vişne": "🍒", "armut": "🍐", "şeftali": "🍑", "kayısı": "🍑",
-  "ananas": "🍍", "avokado": "🥑", "mandalina": "🍊", "kivi": "🥝", "nar": "🍎", "hurma": "🌴", "fındık": "🥜", "fıstık": "🥜",
-  "ceviz": "🥜", "badem": "🥜", "fasulye": "🫘", "ketçap": "🥫", "mayonez": "🥫", "turşu": "🥒", "tahin": "🍯", "pekmez": "🍯",
-  "kola": "🥤", "gazoz": "🥤", "soda": "🥤", "kek": "🍰", "pasta": "🎂", "gofret": "🍫", "kraker": "🍪", "lokum": "🍬",
-  "baharat": "🧂", "karabiber": "🧂", "deterjan": "🧴", "çamaşır suyu": "🧴", "yumuşatıcı": "🧴", "sünger": "🧽",
-  "mendil": "🧻", "ıslak mendil": "🧻", "bebek bezi": "👶", "pil": "🔋", "ampul": "💡", "kedi maması": "🐱", "köpek maması": "🐶"
-};
-const ICONS = Object.entries(Object.fromEntries([
-  ...CATALOG.flatMap(([, list]) => list.map(([n, e]) => [n.toLocaleLowerCase("tr"), e])),
-  ...Object.entries(EXTRA_ICONS)
-])).sort((a, b) => b[0].length - a[0].length); // uzun eşleşme önce: "zeytinyağı" > "zeytin"
+// Çizimler ikonlar.js'de (window.IKON). Çizimi olan ürünler önerilerde de çıkar.
+const IKON = window.IKON || {}, IKON_ALIAS = window.IKON_ALIAS || {};
+// Çizimi olmayan ama önerilerde çıksın istenen yaygın ürünler (baş harfli yuvarlak görünür)
+const EXTRA_WORDS = ["mantar", "patlıcan", "brokoli", "mısır", "ıspanak", "lahana", "turp", "karpuz", "kavun", "çilek", "kiraz",
+  "vişne", "armut", "şeftali", "kayısı", "ananas", "avokado", "kivi", "nar", "hurma", "pasta", "sünger", "bebek bezi", "pil",
+  "ampul", "kedi maması", "köpek maması", "kruvasan"];
+// Anahtar kelime → çizim; uzun eşleşme önce ("zeytinyağı" > "zeytin")
+const ICONS = [...Object.keys(IKON).map((k) => [k, k]), ...Object.entries(IKON_ALIAS)]
+  .filter(([, k]) => IKON[k]).sort((a, b) => b[0].length - a[0].length);
 
 function iconFor(name) {
   const n = name.toLocaleLowerCase("tr");
   const words = n.split(/[^a-zçğıöşü]+/).filter(Boolean);
-  for (const [kw, e] of ICONS) {
+  for (const [kw, key] of ICONS) {
     if (kw.includes(" ") ? n.includes(kw)
-        : words.some((w) => w === kw || (kw.length >= 4 && w.startsWith(kw)))) return e;
+        : words.some((w) => w === kw || (kw.length >= 4 && w.startsWith(kw)))) return IKON[key];
   }
-  return "🛒";
+  // Çizim yoksa: ürünün baş harfi, adına göre sabit renkte yuvarlak
+  let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 360;
+  const letter = (name.trim()[0] || "?").toLocaleUpperCase("tr").replace(/[<>&"]/g, "");
+  return `<span class="harf" style="background:hsl(${h} 55% 45%)">${letter}</span>`;
 }
 
 const onList = (name) => items.some((i) => !i.done && i.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"));
@@ -340,10 +327,10 @@ const onList = (name) => items.some((i) => !i.done && i.name.toLocaleLowerCase("
 // ---------- Yazarken öneri ----------
 const low = (s) => s.toLocaleLowerCase("tr");
 const cap = (s) => s.charAt(0).toLocaleUpperCase("tr") + s.slice(1);
-const SUGGEST = [...new Set([
-  ...CATALOG.flatMap(([, list]) => list.map(([n]) => n)),
-  ...Object.keys(EXTRA_ICONS).filter((k) => k.length > 2).map(cap)
-])];
+const SUGGEST = [...new Set(
+  [...Object.keys(IKON), ...Object.keys(IKON_ALIAS), ...EXTRA_WORDS]
+    .filter((k) => k.length > 2 || k === "su" || k === "un").map(cap)
+)];
 let suggList = [], suggSel = -1;
 
 function suggest() {
