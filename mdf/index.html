@@ -85,7 +85,7 @@
   .acts button { flex: 1; padding: 14px; font-size: 16px; font-weight: 600; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
   .acts .pri { background: var(--acc); color: #fff; border-color: var(--acc); }
   .acts .del { color: var(--danger); }
-  .photo { margin-top: 6px; display: flex; gap: 10px; align-items: center; }
+  .photo { margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .photo img { width: 90px; height: 90px; object-fit: cover; border-radius: 10px; }
   .photo .btn2 { background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 12px 14px; }
   .big { width: 100%; max-height: 45vh; object-fit: contain; border-radius: 12px; background: var(--bg); margin: 8px 0; }
@@ -170,9 +170,11 @@
   <label>Fotoğraf</label>
   <div class="photo">
     <img id="fFotoImg" alt="" hidden>
-    <button type="button" class="btn2" id="fFotoBtn">📷 Fotoğraf çek / seç</button>
+    <button type="button" class="btn2" id="fKamBtn">📷 Kamera</button>
+    <button type="button" class="btn2" id="fGalBtn">🖼 Galeri</button>
     <button type="button" class="ghost" id="fFotoSil" hidden>Kaldır</button>
-    <input type="file" id="fFoto" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fKam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fGal" accept="image/*" hidden>
   </div>
   <div class="acts"><button type="submit" class="pri" id="fKaydet">Kaydet</button></div>
 </form></dialog>
@@ -366,26 +368,42 @@ function formAc(p) {
 function fotoGoster(f) {
   formFoto = f; $("fFotoImg").hidden = !f; $("fFotoSil").hidden = !f;
   if (f) $("fFotoImg").src = f;
-  $("fFotoBtn").textContent = f ? "📷 Değiştir" : "📷 Fotoğraf çek / seç";
 }
-$("fFotoBtn").onclick = () => $("fFoto").click();
+// Kamera/galeri açılırken telefon sayfayı kapatabilir: formu taslak olarak sakla
+function taslakKaydet() {
+  localStorage.setItem("mdf-taslak", JSON.stringify({
+    id: duzenlenen?.id || null, en: $("fEn").value, boy: $("fBoy").value,
+    kalinlik: segDeger($("fKal")), malzeme: segDeger($("fMal")), sekil: segDeger($("fSekil")),
+    yuzey: $("fYuz").value, adet: $("fAdet").value, raf: $("fRaf").value, not: $("fNot").value, foto: formFoto,
+  }));
+}
+function fotoAc(inp) { taslakKaydet(); inp.click(); }
+$("fKamBtn").onclick = () => fotoAc($("fKam"));
+$("fGalBtn").onclick = () => fotoAc($("fGal"));
 $("fFotoSil").onclick = () => fotoGoster(null);
-$("fFoto").onchange = async (e) => {
-  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
-  fotoGoster(await kucult(file));
+for (const inp of [$("fKam"), $("fGal")]) inp.onchange = async (e) => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  toast("Fotoğraf hazırlanıyor…");
+  try { fotoGoster(await kucult(file)); toast("Fotoğraf eklendi"); }
+  catch { toast("Bu fotoğraf açılamadı, başka biriyle dene"); }
+  e.target.value = "";
 };
 // Fotoğrafı küçült (telefonda yer kaplamasın)
-function kucult(file, max = 900) {
-  return new Promise((ok) => {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const o = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas"); c.width = Math.round(img.width * o); c.height = Math.round(img.height * o);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.72));
-    };
-    img.src = url;
-  });
+async function kucult(file, max = 900) {
+  let kaynak, w, h, url;
+  try {
+    kaynak = await createImageBitmap(file, { imageOrientation: "from-image" }); w = kaynak.width; h = kaynak.height;
+  } catch {
+    url = URL.createObjectURL(file);
+    kaynak = await new Promise((ok, hata) => { const i = new Image(); i.onload = () => ok(i); i.onerror = hata; i.src = url; });
+    w = kaynak.naturalWidth; h = kaynak.naturalHeight;
+  }
+  const o = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas"); c.width = Math.round(w * o); c.height = Math.round(h * o);
+  c.getContext("2d").drawImage(kaynak, 0, 0, c.width, c.height);
+  if (url) URL.revokeObjectURL(url);
+  if (kaynak.close) kaynak.close();
+  return c.toDataURL("image/jpeg", 0.72);
 }
 
 $("form").onsubmit = async (e) => {
@@ -400,6 +418,7 @@ $("form").onsubmit = async (e) => {
     raf: $("fRaf").value.trim(), not: $("fNot").value.trim(), foto: formFoto,
   });
   await yaz(p);
+  localStorage.removeItem("mdf-taslak");
   localStorage.setItem("mdf-son", JSON.stringify({ kalinlik: kal, malzeme: p.malzeme, yuzey: p.yuzey, raf: p.raf }));
   $("dForm").close();
   toast(duzenlenen ? "Güncellendi" : `${p.kod} eklendi — parçaya yaz`);
@@ -551,7 +570,20 @@ $("aPaylas").onclick = async () => {
   else { try { await navigator.clipboard.writeText(metin + " " + url); toast("Link kopyalandı"); } catch { prompt("Linki kopyala:", url); } }
 };
 
-dbAc().then(yenile).catch(() => $("ozet").textContent = "Depolama açılamadı (gizli sekme olabilir)");
+$("dForm").addEventListener("close", () => { if (!document.hidden) localStorage.removeItem("mdf-taslak"); });
+function taslakGeriYukle() {
+  const t = JSON.parse(localStorage.getItem("mdf-taslak") || "null"); if (!t) return;
+  const asil = t.id ? parcalar.find((p) => p.id === t.id) : null;
+  formAc(asil || undefined);
+  $("fEn").value = t.en; $("fBoy").value = t.boy; $("fYuz").value = t.yuzey; $("fAdet").value = t.adet;
+  $("fRaf").value = t.raf; $("fNot").value = t.not;
+  if (t.kalinlik) segSec($("fKal"), t.kalinlik); if (t.malzeme) segSec($("fMal"), t.malzeme);
+  if (t.sekil) { segSec($("fSekil"), t.sekil); $("sekilNot").style.display = t.sekil === "duz" ? "block" : "none"; }
+  fotoGoster(t.foto);
+  toast("Yarım kalan kayıt geri getirildi");
+}
+
+dbAc().then(yenile).then(taslakGeriYukle).catch(() => $("ozet").textContent = "Depolama açılamadı (gizli sekme olabilir)");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
