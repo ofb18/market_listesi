@@ -37,14 +37,15 @@
   function kelimeler(sureNo, ayetler) {
     const liste = [], ayetTok = [];
     if (sureNo !== 1 && sureNo !== 9) {
-      BESMELE.split(" ").forEach((t, w) => liste.push({ t, s: sade(t), a: -1, w, opt: true }));
+      BESMELE.split(" ").forEach((t, w) => liste.push({ t, s: sade(t), a: -1, w, n: w + 1, opt: true }));
     }
     ayetler.forEach((metin, a) => {
+      let n = 0; // ayetteki kelime sırası (ses arşivindeki numara)
       const toks = metin.split(/\s+/).filter(Boolean).map((t, w) => {
         const s = sade(t);
         if (!s) return { t, i: -1 };
         const opt = w === 0 && (a === 0 || (sureNo === 42 && a === 1)) && MUKATTAA.has(s);
-        liste.push({ t, s, a, w, opt });
+        liste.push({ t, s, a, w, n: ++n, opt });
         return { t, i: liste.length - 1 };
       });
       ayetTok.push(toks);
