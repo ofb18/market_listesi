@@ -97,6 +97,40 @@
   .kutlama { position: fixed; inset: 0; background: #000a; display: none; place-items: center; z-index: 10; padding: 24px; }
   .kutlama .card { text-align: center; max-width: 340px; }
   .kutlama .em { font-size: 56px; }
+
+  /* Dinle */
+  @font-face { font-family: "Amiri Quran"; src: url(amiri-quran.woff2) format("woff2"); font-display: swap; }
+  .ayar-satir { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 8px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; width: auto; }
+  .chip.on { background: var(--soft); color: var(--main); border-color: var(--main); }
+  .mushaf { direction: rtl; text-align: justify; font-family: "Amiri Quran", "Noto Naskh Arabic", serif; font-size: 28px; line-height: 2.3;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-top: 12px; min-height: 40vh; }
+  .mushaf .k { border-radius: 6px; padding: 0 2px; transition: background .2s, color .2s; cursor: pointer; }
+  .mushaf .k.d1 { color: var(--main); }
+  .mushaf .k.d2 { background: #fee2e2; color: var(--danger); }
+  .mushaf .k.d3 { background: #ffedd5; color: var(--gold); text-decoration: underline dotted; }
+  .mushaf .k.simdi { background: var(--soft); box-shadow: 0 0 0 2px var(--main); }
+  .mushaf.gizle .k.d0:not(.simdi) { color: transparent; background: none; border-bottom: 2px dotted var(--line); border-radius: 0; }
+  @media (prefers-color-scheme: dark) { .mushaf .k.d2 { background: #7f1d1d88; color: #fca5a5; } .mushaf .k.d3 { background: #78350f88; color: #fcd34d; } }
+  .besmele { text-align: center; }
+  .an { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; font-size: 15px; border: 1.5px solid var(--gold); border-radius: 50%;
+    color: var(--gold); margin: 0 4px; font-family: system-ui, sans-serif; vertical-align: middle; line-height: 1; }
+  .meal { display: block; direction: ltr; text-align: left; font-family: -apple-system, Roboto, sans-serif; font-size: 14px; color: var(--muted); line-height: 1.45; margin: 2px 0 12px; }
+  .mikbar { position: sticky; bottom: calc(66px + env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: center; margin-top: 12px; background: var(--bg); padding: 8px 0; }
+  .mik { width: 64px; height: 64px; border-radius: 50%; background: var(--main); color: #fff; font-size: 28px; flex: none; box-shadow: 0 4px 14px #0f766e55; }
+  .mik.on { background: var(--danger); animation: nabiz 1.4s infinite; }
+  @keyframes nabiz { 50% { box-shadow: 0 0 0 12px #dc262622; } }
+  .duyulan { font-size: 15px; color: var(--muted); direction: rtl; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .uyari { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: var(--danger); color: #fff;
+    padding: 8px 16px; border-radius: 12px; font-weight: 600; z-index: 9; display: none; max-width: 92vw; text-align: center; box-shadow: 0 4px 16px #0004; }
+  .uyari.sari { background: var(--gold); }
+  .ar { font-family: "Amiri Quran", "Noto Naskh Arabic", serif; font-size: 22px; font-weight: 400; direction: rtl; }
+  .hbar { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 14px; }
+  .hbar .ad { width: 128px; flex: none; }
+  .hbar .cubuk { flex: 1; height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .hbar .cubuk i { display: block; height: 100%; background: var(--danger); border-radius: 99px; }
+  .hbar b { width: 34px; text-align: right; }
+  .tavsiye { background: var(--soft); color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -141,6 +175,36 @@
   </div>
 </section>
 
+<!-- DİNLE -->
+<section id="s-dinle">
+  <h1>Dinle</h1>
+  <div class="sub">Sesli oku, seni takip edeyim. Atladığın ya da yanlış okuduğun yerde uyarırım.</div>
+  <div class="card" style="margin-top:14px">
+    <div class="row">
+      <select id="d-sure" style="flex:1;min-width:0"></select>
+      <input id="d-ayet" type="number" inputmode="numeric" min="1" value="1" style="width:84px;flex:none" aria-label="Başlangıç ayeti">
+    </div>
+    <div class="ayar-satir">
+      <button class="chip" id="o-gizle">🙈 Ezber modu</button>
+      <button class="chip" id="o-meal">📘 Meal</button>
+      <button class="chip" id="o-ses">🔔 Sesli uyarı</button>
+      <select id="o-has" class="chip" aria-label="Hassasiyet">
+        <option value="dusuk">Hoşgörülü</option><option value="normal">Normal</option><option value="yuksek">Sıkı</option>
+      </select>
+    </div>
+    <div class="sub" id="d-destek" style="margin-top:10px">Ses tanıma internet ister. Hareke ve tecvid hatalarını değil, kelime düzeyindeki hataları yakalar.</div>
+  </div>
+  <div class="mushaf" id="mushaf"></div>
+  <div class="mikbar">
+    <button class="mik" id="mik" aria-label="Mikrofon">🎙️</button>
+    <div style="flex:1;min-width:0">
+      <div id="d-durum" style="font-weight:600;font-size:14px">Başlamak için mikrofona dokun</div>
+      <div class="duyulan" id="duyulan"></div>
+    </div>
+    <button class="btn2" id="d-bitir" style="display:none;flex:none">Bitir</button>
+  </div>
+</section>
+
 <!-- HATİM -->
 <section id="s-hatim">
   <h1>Hatim</h1>
@@ -167,6 +231,8 @@
     <div class="row" style="justify-content:space-between"><b>Son 30 gün</b><span class="sub" id="ay-toplam"></span></div>
     <div class="bars" id="bars" style="margin-top:12px"></div>
   </div>
+  <h2>Hata raporu</h2>
+  <div class="card" id="rapor"></div>
   <h2>Ayarlar</h2>
   <div class="card">
     <label class="sub" for="hedef">Günlük hedef (sayfa)</label>
@@ -192,12 +258,20 @@
 
 <nav>
   <button data-s="bugun" class="on"><span>📖</span>Bugün</button>
+  <button data-s="dinle"><span>🎙️</span>Dinle</button>
   <button data-s="hatim"><span>🕋</span>Hatim</button>
   <button data-s="sure"><span>📜</span>Sureler</button>
   <button data-s="ayar"><span>📊</span>Geçmiş</button>
 </nav>
 
 <div class="toast" id="toast"><span id="toast-m"></span><button id="geri">Geri al</button></div>
+<div class="uyari" id="uyari"></div>
+<div class="kutlama" id="ozet"><div class="card" style="text-align:left">
+  <h2 style="margin-top:0;text-align:center">Okuma özeti</h2>
+  <div id="ozet-ic"></div>
+  <button class="btn" id="ozet-ekle" style="width:100%;margin-top:14px"></button>
+  <button class="link" id="ozet-k" style="width:100%">Kapat</button>
+</div></div>
 <div class="kutlama" id="kutlama"><div class="card">
   <div class="em">🌙</div><h2 style="margin-top:6px">Hatim tamamlandı!</h2>
   <p id="kutlama-m" class="sub"></p>
@@ -206,15 +280,22 @@
 </div></div>
 
 <script src="veri.js"></script>
+<script src="takip.js"></script>
 <script>
 // ---------- Kayıt ----------
 const ANAHTAR = "kuran-takip-v1";
-const yeni = () => ({ sayfa: 0, hedef: 5, gunluk: {}, hatimler: [], baslangic: gunAnahtari(new Date()), ezber: {} });
+const yeni = () => ({ sayfa: 0, hedef: 5, gunluk: {}, hatimler: [], baslangic: gunAnahtari(new Date()), ezber: {},
+  dinle: { sure: 0, ayet: 1, gizle: false, meal: false, ses: true, has: "normal" }, oturumlar: [], hatalar: [] });
 let D = yukle();
 let geriAl = null;
 
 function yukle() {
-  try { return Object.assign(yeni(), JSON.parse(localStorage.getItem(ANAHTAR)) || {}); } catch { return yeni(); }
+  try { return birlestir(JSON.parse(localStorage.getItem(ANAHTAR)) || {}); } catch { return yeni(); }
+}
+function birlestir(v) {
+  const d = Object.assign(yeni(), v);
+  d.dinle = Object.assign(yeni().dinle, v.dinle);
+  return d;
 }
 function kaydet() { localStorage.setItem(ANAHTAR, JSON.stringify(D)); }
 
@@ -320,6 +401,7 @@ function ciz() {
 
   // Sureler
   sureCiz();
+  raporCiz();
 
   // Geçmiş
   const gunler = sonGunler(30), maks = Math.max(D.hedef, ...gunler.map((k) => D.gunluk[k] || 0));
@@ -373,7 +455,9 @@ $("sureler").onclick = (e) => {
 $("ara").oninput = sureCiz;
 $("hedef").onchange = () => { const v = parseInt($("hedef").value, 10); if (v >= 1 && v <= TOPLAM_SAYFA) { D.hedef = v; kaydet(); } ciz(); };
 
+function sekme(ad) { document.querySelector(`nav button[data-s="${ad}"]`).click(); }
 document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  if (b.dataset.s === "dinle" && !A) dinleAc(D.dinle.sure || sureBul(Math.min(D.sayfa + 1, TOPLAM_SAYFA)) + 1, D.dinle.sure ? D.dinle.ayet : 1);
   document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
   document.querySelectorAll("section").forEach((x) => x.classList.toggle("on", x.id === "s-" + b.dataset.s));
   scrollTo(0, 0);
@@ -391,7 +475,7 @@ $("dosya").onchange = async () => {
     const v = JSON.parse(await f.text());
     if (typeof v.sayfa !== "number" || typeof v.gunluk !== "object") throw 0;
     if (!confirm("Yedek yüklensin mi? Bu telefondaki kayıtların yerine geçer.")) return;
-    D = Object.assign(yeni(), v); kaydet(); ciz(); toast("Yedek yüklendi");
+    D = birlestir(v); kaydet(); ciz(); toast("Yedek yüklendi");
   } catch { alert("Bu dosya bir Kur'an Takip yedeği değil."); }
   $("dosya").value = "";
 };
@@ -407,6 +491,258 @@ $("kur").onclick = async () => { if (kurOlay) { kurOlay.prompt(); await kurOlay.
 // Gün değişince / uygulamaya dönünce tazele
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { D = yukle(); ciz(); } });
 
+// ---------- Dinle: sesli okuma takibi ----------
+const TURLER = { atlama: "Kelime atlama", ayet: "Ayet atlama", yanlis: "Yanlış kelime", harf: "Harf / telaffuz", tekrar: "Takılma (tekrar)", fazla: "Fazladan kelime" };
+const CIDDI = ["atlama", "ayet", "yanlis", "harf"]; // bunlarda uyarı verilir
+const TAVSIYE = {
+  atlama: "En çok kelime atlıyorsun: biraz daha yavaş oku, gözünü satırda tut.",
+  ayet: "Ayet geçişlerinde kayıyorsun: her ayet sonunda kısa dur, sonraki ayetin başını hatırla.",
+  yanlis: "Yanlış kelimeler öne çıkıyor: aşağıdaki ayetleri mushaftan bakarak birkaç kez tekrar et.",
+  harf: "Telaffuz hataları öne çıkıyor: bu kelimeleri bir hocayla ya da kayıttan dinleyerek çalış.",
+  tekrar: "Sık takılıyorsun: ezberi pekiştirmek için ayetleri küçük parçalara bölüp tekrarla.",
+  fazla: "Fazladan kelimeler duyuldu: daha sessiz bir ortamda oku, arka plan sesi de kelime sanılabilir.",
+};
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const arRakam = (n) => n.toLocaleString("ar-EG");
+const kac = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let A = null;            // açık sure: { no, ayetler, meal, liste, ayetTok, ot, basPoz, bas }
+let rec = null, dinliyor = false, sesCtx = null, kelEl = [], sonSimdi = -1;
+
+$("d-sure").innerHTML = SURELER.map((x, i) => `<option value="${i + 1}">${i + 1}. ${x[0]}</option>`).join("");
+function secenekCiz() {
+  $("o-gizle").classList.toggle("on", D.dinle.gizle);
+  $("o-meal").classList.toggle("on", D.dinle.meal);
+  $("o-ses").classList.toggle("on", D.dinle.ses);
+  $("o-has").value = D.dinle.has;
+  $("mushaf").classList.toggle("gizle", D.dinle.gizle);
+}
+$("o-gizle").onclick = () => { D.dinle.gizle = !D.dinle.gizle; kaydet(); secenekCiz(); };
+$("o-meal").onclick = () => { D.dinle.meal = !D.dinle.meal; kaydet(); secenekCiz(); if (A) mushafCiz(); };
+$("o-ses").onclick = () => { D.dinle.ses = !D.dinle.ses; kaydet(); secenekCiz(); };
+$("o-has").onchange = () => { D.dinle.has = $("o-has").value; kaydet(); if (A) A.ot.T = Takip.ESIK[D.dinle.has]; };
+$("d-sure").onchange = () => dinleAc(+$("d-sure").value, 1);
+$("d-ayet").onchange = () => { const a = parseInt($("d-ayet").value, 10); if (A && a >= 1 && a <= A.ayetler.length) dinleAc(A.no, a); };
+
+async function dinleAc(no, ayet) {
+  if (A && A.ot.kelime) oturumBitir();
+  dur();
+  $("d-sure").value = no;
+  $("mushaf").innerHTML = '<div class="sub" style="direction:ltr">Yükleniyor…</div>';
+  let v;
+  try { v = await (await fetch("metin/" + String(no).padStart(3, "0") + ".json")).json(); }
+  catch { $("mushaf").innerHTML = '<div class="sub" style="direction:ltr">Sure metni yüklenemedi. İnternete bağlanıp tekrar dene (bir kez açılan sure sonra internetsiz de açılır).</div>'; A = null; return; }
+  ayet = Math.max(1, Math.min(v.a.length, ayet || 1));
+  const { liste, ayetTok } = Takip.kelimeler(no, v.a);
+  let basPoz = ayet === 1 ? 0 : liste.findIndex((x) => x.a === ayet - 1);
+  A = { no, ayetler: v.a, meal: v.m, liste, ayetTok, basPoz, ot: new Takip.Oturum(liste, basPoz, D.dinle.has), bas: 0 };
+  $("d-ayet").max = v.a.length; $("d-ayet").value = ayet;
+  D.dinle.sure = no; D.dinle.ayet = ayet; kaydet();
+  mushafCiz();
+  durumYaz("Başlamak için mikrofona dokun", "");
+}
+
+function mushafCiz() {
+  const k = (i, t) => `<span class="k d0" data-i="${i}">${t}</span>`;
+  let h = "";
+  const bes = A.liste.filter((x) => x.a === -1);
+  if (bes.length) h += `<div class="besmele">${bes.map((x, i) => k(i, x.t)).join(" ")}</div>`;
+  A.ayetTok.forEach((toks, a) => {
+    h += toks.map((t) => t.i < 0 ? `<span>${t.t}</span>` : k(t.i, t.t)).join(" ") + ` <span class="an">${arRakam(a + 1)}</span> `;
+    if (D.dinle.meal) h += `<span class="meal">${a + 1}. ${kac(A.meal[a] || "")}</span>`;
+  });
+  $("mushaf").innerHTML = h;
+  kelEl = [];
+  $("mushaf").querySelectorAll(".k").forEach((el) => kelEl[+el.dataset.i] = el);
+  sonSimdi = -1; boya(); simdi(A.ot.poz, true);
+}
+function boya() { A.ot.durum.forEach((d, i) => { const el = kelEl[i]; if (el) el.className = "k d" + d + (i === sonSimdi ? " simdi" : ""); }); }
+function simdi(p, kaydir) {
+  if (sonSimdi >= 0 && kelEl[sonSimdi]) kelEl[sonSimdi].classList.remove("simdi");
+  sonSimdi = Math.min(p, A.liste.length - 1);
+  const el = kelEl[sonSimdi]; if (!el) return;
+  el.classList.add("simdi");
+  if (kaydir) el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function durumYaz(a, b) { $("d-durum").textContent = a; if (b !== undefined) $("duyulan").textContent = b; }
+
+// Mushafta kelimeye dokunma: hatalı kelimede "hata değildi", diğerlerinde "takibe buradan devam"
+$("mushaf").onclick = (e) => {
+  const el = e.target.closest(".k"); if (!el || !A) return;
+  const i = +el.dataset.i, d = A.ot.durum[i];
+  if (d === 2 || d === 3) {
+    if (!confirm("Bu kelimeyi doğru okuduysan hata kaydını sileyim mi? (Ses tanıma da yanılabilir)")) return;
+    const x = A.liste[i];
+    for (let j = D.hatalar.length - 1; j >= 0; j--) { const h = D.hatalar[j]; if (h.s === A.no && h.a === x.a + 1 && h.k === x.t && h.t >= A.bas) { D.hatalar.splice(j, 1); break; } }
+    const j = A.ot.hatalar.findIndex((h) => h.i === i); if (j >= 0) A.ot.hatalar.splice(j, 1);
+    A.ot.durum[i] = 1; kaydet(); boya(); raporCiz(); toast("Hata kaydı silindi");
+  } else {
+    A.ot.poz = i; simdi(i, false); toast("Takip bu kelimeden sürüyor");
+  }
+};
+
+function bip() {
+  if (!D.dinle.ses || !sesCtx) return;
+  const o = sesCtx.createOscillator(), g = sesCtx.createGain(), t = sesCtx.currentTime;
+  o.frequency.value = 660; o.type = "sine"; g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+  o.connect(g).connect(sesCtx.destination); o.start(t); o.stop(t + 0.3);
+}
+function uyar(h) {
+  const x = A.liste[h.i];
+  const yazi = { atlama: "Atladın: ", ayet: "Ayet atladın: " + (x.a + 1) + ". ayet ", yanlis: "Yanlış okudun, doğrusu: ", harf: "Dikkat, telaffuz: " }[h.tur];
+  $("uyari").innerHTML = kac(yazi) + (h.tur === "ayet" ? "" : `<span class="ar">${x.t}</span>`);
+  $("uyari").className = "uyari" + (h.tur === "harf" ? " sari" : "");
+  $("uyari").style.display = "block";
+  clearTimeout(uyar.t); uyar.t = setTimeout(() => $("uyari").style.display = "none", 3500);
+  if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  bip();
+}
+
+function isle(metin) {
+  const r = A.ot.uygula(metin, true);
+  const simdiZaman = Date.now();
+  let uyarildi = false;
+  for (const h of r.yeni) {
+    const x = A.liste[h.i];
+    D.hatalar.push({ t: simdiZaman, s: A.no, a: Math.max(1, x.a + 1), k: x.t, h: h.h, tur: h.tur });
+    if (CIDDI.includes(h.tur) && !uyarildi) { uyar(h); uyarildi = true; }
+  }
+  if (D.hatalar.length > 3000) D.hatalar.splice(0, D.hatalar.length - 3000);
+  const x = A.liste[Math.min(A.ot.poz, A.liste.length - 1)];
+  D.dinle.ayet = Math.max(1, x.a + 1); kaydet();
+  boya(); simdi(A.ot.poz, true);
+  if (A.ot.poz >= A.liste.length) { durumYaz("Sure bitti, maşallah! 🌙", ""); oturumBitir(); return; }
+  durumYaz(r.kayip ? "Takip edemedim: kaldığın kelimeye dokun" : "Dinliyorum… " + (x.a + 1) + ". ayet", metin);
+}
+
+function baslat() {
+  if (!SR) { alert("Bu tarayıcı ses tanımayı desteklemiyor. Android'de Chrome, iPhone'da Safari ile aç."); return; }
+  if (!A) return;
+  if (A.ot.poz >= A.liste.length) dinleAc(A.no, 1);
+  try { sesCtx = sesCtx || new (window.AudioContext || window.webkitAudioContext)(); sesCtx.resume(); } catch {}
+  if (!A.bas) A.bas = Date.now();
+  dinliyor = true;
+  $("mik").classList.add("on"); $("mik").textContent = "⏸"; $("d-bitir").style.display = "";
+  durumYaz("Dinliyorum… okumaya başla", "");
+  dinleBaslat();
+}
+function dinleBaslat() {
+  const mobil = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  rec = new SR();
+  rec.lang = "ar-SA"; rec.interimResults = true; rec.continuous = !mobil; rec.maxAlternatives = 1;
+  const bitenler = new Set();
+  rec.onresult = (e) => {
+    let ara = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) { if (!bitenler.has(i)) { bitenler.add(i); isle(t); } }
+      else ara += " " + t;
+    }
+    if (ara.trim() && A) {
+      const r = A.ot.uygula(ara, false); // sadece önizleme: hata yazılmaz
+      simdi(r.poz, false); $("duyulan").textContent = ara.trim();
+    }
+  };
+  rec.onerror = (e) => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      dur(); alert("Mikrofon izni verilmedi. Tarayıcı ayarlarından bu siteye mikrofon izni ver.");
+    } else if (e.error === "network") { dur(); durumYaz("İnternet yok: ses tanıma çalışmıyor", ""); }
+  };
+  rec.onend = () => { if (dinliyor) setTimeout(() => { if (dinliyor) try { dinleBaslat(); } catch {} }, 200); };
+  rec.start();
+}
+function dur() {
+  dinliyor = false;
+  if (rec) { try { rec.abort(); } catch {} rec = null; }
+  $("mik").classList.remove("on"); $("mik").textContent = "🎙️";
+  if (A && A.ot.kelime) durumYaz("Durakladı: devam için dokun", "");
+}
+$("mik").onclick = () => dinliyor ? dur() : baslat();
+$("d-bitir").onclick = () => { dur(); oturumBitir(); };
+
+function oturumBitir() {
+  if (!A || !A.ot.kelime) return;
+  const ot = A.ot, say = {};
+  ot.hatalar.forEach((h) => say[h.tur] = (say[h.tur] || 0) + 1);
+  const ciddi = CIDDI.reduce((a, t) => a + (say[t] || 0), 0);
+  const kapsanan = Math.max(0, ot.poz - A.basPoz);
+  const dogruluk = Math.round(ot.dogru / Math.max(1, ot.dogru + ciddi) * 100);
+  const sn = Math.round((Date.now() - A.bas) / 1000);
+  const bas = SURELER[A.no - 1][2], son = A.no < 114 ? SURELER[A.no][2] : TOPLAM_SAYFA + 1;
+  const sayfa = Math.round(kapsanan / A.liste.length * Math.max(1, son - bas));
+  D.oturumlar.push({ t: A.bas, s: A.no, k: kapsanan, d: ot.dogru, h: say, sn });
+  if (D.oturumlar.length > 500) D.oturumlar.splice(0, D.oturumlar.length - 500);
+  kaydet();
+  const satir = Object.keys(TURLER).filter((t) => say[t]).map((t) => `<div class="hbar"><span class="ad">${TURLER[t]}</span><b style="width:auto">${say[t]}</b></div>`).join("");
+  $("ozet-ic").innerHTML = `<div class="stats" style="margin-bottom:10px">
+      <div class="stat"><b>%${dogruluk}</b><span>doğruluk</span></div>
+      <div class="stat"><b>${kapsanan}</b><span>kelime</span></div>
+      <div class="stat"><b>${Math.max(1, Math.round(sn / 60))}</b><span>dakika</span></div></div>
+    <b>${SURELER[A.no - 1][0]}</b> suresi
+    ${satir || '<div class="tavsiye">Hiç hata yakalanmadı, maşallah! 🌱</div>'}`;
+  $("ozet-ekle").style.display = sayfa >= 1 ? "" : "none";
+  $("ozet-ekle").textContent = "Bugünkü okumama ≈" + sayfa + " sayfa ekle";
+  $("ozet-ekle").onclick = () => { $("ozet").style.display = "none"; oku(sayfa); };
+  $("ozet").style.display = "grid";
+  // Yeni oturum aynı yerden sürebilir
+  A.ot = new Takip.Oturum(A.liste, Math.min(ot.poz, A.liste.length), D.dinle.has);
+  A.ot.durum = ot.durum; A.basPoz = A.ot.poz; A.bas = 0;
+  $("d-bitir").style.display = "none";
+  raporCiz();
+}
+$("ozet-k").onclick = () => $("ozet").style.display = "none";
+
+// ---------- Hata raporu ----------
+function raporCiz() {
+  const sinir = Date.now() - 30 * 864e5;
+  const ot = D.oturumlar.filter((o) => o.t >= sinir), ht = D.hatalar.filter((h) => h.t >= sinir);
+  if (!ot.length) { $("rapor").innerHTML = '<div class="sub">Henüz sesli okuma yok. 🎙️ Dinle sekmesinden sesli okumaya başla; hataların burada türüne göre toplanır.</div>'; return; }
+  const say = {}; ht.forEach((h) => say[h.tur] = (say[h.tur] || 0) + 1);
+  const kelime = ot.reduce((a, o) => a + o.k, 0), dogru = ot.reduce((a, o) => a + o.d, 0);
+  const ciddi = CIDDI.reduce((a, t) => a + (say[t] || 0), 0);
+  const turlar = Object.keys(TURLER).filter((t) => say[t]).sort((a, b) => say[b] - say[a]);
+  const enCok = Math.max(1, ...turlar.map((t) => say[t]));
+  // En çok hata yapılan yerler (aynı sure, ayet, kelime)
+  const yer = {};
+  ht.filter((h) => CIDDI.includes(h.tur)).forEach((h) => {
+    const a = h.s + ":" + h.a + ":" + (h.tur === "ayet" ? "" : h.k);
+    (yer[a] = yer[a] || { ...h, n: 0, turlar: {} }).n++; yer[a].turlar[h.tur] = (yer[a].turlar[h.tur] || 0) + 1;
+  });
+  const yerler = Object.values(yer).sort((a, b) => b.n - a.n || b.t - a.t).slice(0, 8);
+  // Sure başına 100 kelimede hata
+  const sk = {}, sh = {};
+  ot.forEach((o) => sk[o.s] = (sk[o.s] || 0) + o.k);
+  ht.filter((h) => CIDDI.includes(h.tur)).forEach((h) => sh[h.s] = (sh[h.s] || 0) + 1);
+  const sureler = Object.keys(sh).filter((s) => sk[s] >= 10).map((s) => ({ s: +s, o: sh[s] / sk[s] * 100 })).sort((a, b) => b.o - a.o).slice(0, 5);
+  const ilk = turlar.find((t) => CIDDI.includes(t)) || turlar[0];
+  $("rapor").innerHTML = `<div class="sub">Son 30 gün · ${ot.length} okuma · ${kelime} kelime</div>
+    <div class="stats" style="margin:10px 0">
+      <div class="stat"><b>%${Math.round(dogru / Math.max(1, dogru + ciddi) * 100)}</b><span>doğruluk</span></div>
+      <div class="stat"><b>${ciddi}</b><span>hata</span></div>
+      <div class="stat"><b>${(ciddi / Math.max(1, kelime) * 100).toFixed(1)}</b><span>100 kelimede</span></div></div>
+    <b>Hata türleri</b>
+    ${turlar.map((t) => `<div class="hbar"><span class="ad">${TURLER[t]}</span><span class="cubuk"><i style="width:${say[t] / enCok * 100}%;${CIDDI.includes(t) ? "" : "background:var(--muted)"}"></i></span><b>${say[t]}</b></div>`).join("") || '<div class="sub">Hata yok 🌱</div>'}
+    ${ilk ? `<div class="tavsiye">💡 ${TAVSIYE[ilk]}</div>` : ""}
+    ${yerler.length ? `<h2 style="margin-top:18px">En çok hata yaptığın yerler</h2><ul id="r-yer">${yerler.map((y) => {
+      const tur = Object.keys(y.turlar).sort((a, b) => y.turlar[b] - y.turlar[a])[0];
+      return `<li class="sure" data-s="${y.s}" data-a="${y.a}" style="cursor:pointer">
+        <div class="ad"><b>${SURELER[y.s - 1][0]} ${y.a}. ayet</b><span class="sub">${TURLER[tur]} · ${y.n} kez</span></div>
+        ${tur === "ayet" ? "" : `<span class="ar">${y.k}</span>`}</li>`;
+    }).join("")}</ul><div class="sub">Bir satıra dokun: o ayetten tekrar oku.</div>` : ""}
+    ${sureler.length ? `<h2>En çok zorlandığın sureler</h2>${sureler.map((x) => `<div class="hbar"><span class="ad">${SURELER[x.s - 1][0]}</span><span class="cubuk"><i style="width:${Math.min(100, x.o * 5)}%"></i></span><b style="width:auto">${x.o.toFixed(1)}</b></div>`).join("")}<div class="sub">100 kelimede hata sayısı</div>` : ""}
+    <button class="btn2" id="r-paylas" style="width:100%;margin-top:14px">Raporu paylaş</button>`;
+  const ry = $("r-yer");
+  if (ry) ry.onclick = (e) => { const li = e.target.closest("[data-s]"); if (!li) return; sekme("dinle"); dinleAc(+li.dataset.s, +li.dataset.a); };
+  $("r-paylas").onclick = async () => {
+    const metin = "Kur'an okuma hata raporum (son 30 gün)\n" + ot.length + " okuma, " + kelime + " kelime, doğruluk %" + Math.round(dogru / Math.max(1, dogru + ciddi) * 100) + "\n\n"
+      + turlar.map((t) => "• " + TURLER[t] + ": " + say[t]).join("\n")
+      + (yerler.length ? "\n\nEn çok hata yapılan yerler:\n" + yerler.map((y) => "• " + SURELER[y.s - 1][0] + " " + y.a + ". ayet (" + y.n + " kez)").join("\n") : "");
+    try { if (navigator.share) await navigator.share({ title: "Kur'an hata raporu", text: metin }); else { await navigator.clipboard.writeText(metin); toast("Rapor kopyalandı"); } } catch {}
+  };
+}
+
+secenekCiz();
+if (!SR) $("d-destek").textContent = "⚠️ Bu tarayıcı ses tanımayı desteklemiyor. Android'de Chrome, iPhone'da Safari ile aç.";
 ciz();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>

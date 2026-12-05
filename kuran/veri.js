@@ -30,3 +30,6 @@ const CUZLER = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 
   302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
 
 const TOPLAM_SAYFA = 604;
+
+// Kaynaklar: Arapça metin ve Diyanet meali (metin/ klasörü) quran-json paketinden (CC BY-SA 4.0; metin: quranenc.com, meal: tanzil.net).
+// Yazı tipi: Amiri Quran (SIL Open Font License 1.1).
