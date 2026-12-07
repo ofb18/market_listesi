@@ -1,0 +1,11 @@
+Firebase konsolu → Firestore Database → Rules (Kurallar) bölümünde,
+mevcut "match /databases/{database}/documents { ... }" bloğunun İÇİNE
+aşağıdaki bloğu ekleyip Publish (Yayınla) de. Market listesi kurallarına dokunma.
+
+    // Ev Bütçesi: herkes sadece kendi verisini okur ve yazar
+    match /butce/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      match /aylar/{ay} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
